@@ -9,7 +9,7 @@ Free, read-only ranking of every **Trac mainnet** validator, as an [AgentHub](ht
 - an on-demand **holders scan** that finds license holders that never validate;
 - page in English, 中文 and Русский; MCP tools for agents: `vrank_status`, `vrank_table`, `vrank_validator`, `vrank_watch`.
 
-It only reads the public explorer `explorer.trac.network/api`: one request at a time, at most ~1.4 a second, a cache on
+It only reads the public explorer `explorer.trac.network/api`: one request at a time, at most one a second, a cache on
 disk, a pass every 5–10 minutes (1–3 requests once the week is filled). No keys, no wallet, no money.
 
 How it counts, the alert limits and the tools: see [SKILL.md](SKILL.md).

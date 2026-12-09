@@ -26,9 +26,9 @@ export function buildServer(data) {
       + 'bad = far longer, info, unknown) with the reason and the alert limits; the network (validators, active, median '
       + 'validations, licenses seen, leader); data freshness (stale is true when the explorer data is older than 30 min; '
       + 'coverHours of 168 while the first week fills); the holders scan; recent alerts. Read-only, refreshed every 5–10 min. '
-      + 'scanHolders: true starts the on-demand scan of every holder (finds silent license holders; thousands of gentle requests, about 1–2 h).',
+      + 'scanHolders: true starts the on-demand scan of every holder (finds silent license holders; thousands of gentle requests, about 2 h).',
     inputSchema: {
-      scanHolders: z.boolean().optional().describe('true: start (or resume) the scan of all holders to find silent license holders. Runs in the background, about 1–2 h.'),
+      scanHolders: z.boolean().optional().describe('true: start (or resume) the scan of all holders to find silent license holders. Runs in the background, about 2 h.'),
     },
   }, async ({ scanHolders }) => {
     if (scanHolders) requestHolders(data, 'start');

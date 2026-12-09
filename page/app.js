@@ -217,7 +217,7 @@ catch { document.documentElement.classList.add('embedded'); }
   function renderHolders() {
     const H0 = S?.holders ?? { status: 'idle' };
     const total = 6500;
-    $('holders-text').textContent = t('holdersText', { req: num(H0.holders ?? total), min: num(Math.round(((H0.holders ?? total) * 1.05) * 0.75 / 60)) });
+    $('holders-text').textContent = t('holdersText', { req: num(H0.holders ?? total), min: num(Math.round(((H0.holders ?? total) * 1.05) * 1.0 / 60)) });
     const st = $('holders-state'); st.replaceChildren();
     const btn = $('holders-btn');
     const running = H0.status === 'running' || H0.status === 'requested';

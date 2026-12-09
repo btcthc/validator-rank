@@ -1,5 +1,5 @@
 // The collector: every 5–10 min (setting) it tops up the records, refreshes validator-info a little, ranks every
-// validator and judges mine. One request queue for everything (one keep-alive connection, under 1.5 requests a second).
+// validator and judges mine. One request queue for everything (one keep-alive connection, at most one request a second).
 // Memory: the records are read from disk for a pass and let go after it.
 import { computeRanking } from './rank.mjs';
 import { judge, diffAlerts } from './alerts.mjs';

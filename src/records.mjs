@@ -39,7 +39,7 @@ const bounds = map => { let lo = Infinity, hi = -Infinity, oldest = Infinity; fo
  * Top the cache up. Returns { headPages, tailPages, covered, newRecords }. Throws only when the head could not be read
  * (the cache is then left as it was).
  */
-export async function syncRecords(cache, { explorer, now = Date.now(), days = WINDOW_DAYS, maxHead = 2000, maxTail = 300, log = () => {} }) {
+export async function syncRecords(cache, { explorer, now = Date.now(), days = WINDOW_DAYS, maxHead = 2000, maxTail = 240, log = () => {} }) {
   const from = now - days * DAY;
   const before = cache.map.size;
   const { hi: top } = bounds(cache.map);

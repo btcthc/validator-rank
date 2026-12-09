@@ -19,13 +19,13 @@ by the holders scan.
 
 There is no public list of all license holders. A license holder that never validates does not appear in the records;
 to find those, the app can read every holder once (**holders scan**, on request only: several thousand gentle requests,
-about 1–2 h; `vrank_status {scanHolders: true}` or the button on the page). It resumes after errors and restarts.
+about 2 h; `vrank_status {scanHolders: true}` or the button on the page). It resumes after errors and restarts.
 
 ## Load on the explorer
 
-One request at a time through one queue (one keep-alive connection), at most one every 0.7 s; on HTTP 429 a 60-second
+One request at a time through one queue (one keep-alive connection), at most one a second; on HTTP 429 a 60-second
 pause and slower from then on. The first fill of the week is about 2 000 pages spread over the first passes
-(about 25–35 min); after that a pass every 5 min (setting: 5–10) needs 1–3 requests plus a few validator-info reads.
+(about 45 min); after that a pass every 5 min (setting: 5–10) needs 1–3 requests plus a few validator-info reads.
 The records are read from disk for a pass and let go after it.
 
 ## Alerts (your validators)

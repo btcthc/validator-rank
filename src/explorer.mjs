@@ -1,6 +1,6 @@
 // Careful client of the public Trac mainnet explorer (explorer.trac.network/api). GET only, read-only.
 // One request at a time through one queue (so one keep-alive connection), at most one every spacingMs
-// (default 700 ms, under 1.5 a second; the explorer answers 429 at about 80 requests in 30 s).
+// (default 1 s: one a second; the explorer answers 429 at about 80 requests in 30 s).
 // On 429: pause 60 s and slow down ×1.25 (to one every 3 s at most). Network errors and 5xx: a few retries with back-off.
 export const MAINNET_API = 'https://explorer.trac.network/api';
 export const PAGE = 20;            // the explorer gives at most 20 items per request
@@ -20,7 +20,7 @@ export function reason(error) {
   return String(error?.message ?? error).slice(0, 80);
 }
 
-export function createExplorer({ api = MAINNET_API, spacingMs = 700, maxSpacingMs = 3000, retries = 4, pause429Ms = 60_000,
+export function createExplorer({ api = MAINNET_API, spacingMs = 1000, maxSpacingMs = 3000, retries = 4, pause429Ms = 60_000,
   fetcher = fetch, log = () => {}, sleeper = sleep } = {}) {
   let last = 0, queue = Promise.resolve();
   const stats = { requests: 0, limited: 0, failed: 0, spacingMs, lastOkAt: null, lastError: null };
