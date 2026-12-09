@@ -3,7 +3,7 @@
   "id": "validator-rank",
   "name": "Trac Validator Rank",
   "version": "0.1.0",
-  "description": "Free, read-only ranking of every Trac mainnet validator: places over 24 h and 7 days, share, last validation, license, balance, your validators highlighted with silence alerts, hourly chart.",
+  "description": "Free, read-only ranking of every Trac mainnet validator: places over 24 h and 7 days, my validators with silence alerts, hourly chart.",
   "toolPrefix": "vrank",
   "publisher": {
     "name": "x88btc Alpha",

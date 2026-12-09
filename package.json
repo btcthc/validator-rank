@@ -1,7 +1,7 @@
 {
   "name": "validator-rank",
   "version": "0.1.0",
-  "description": "Free, read-only ranking of Trac mainnet validators: places over 24 h and 7 days, share, last validation, license, balance, my validators highlighted, hourly chart and silence alerts.",
+  "description": "Free, read-only ranking of every Trac mainnet validator: places over 24 h and 7 days, my validators with silence alerts, hourly chart.",
   "author": "Bitcoiners",
   "type": "module",
   "bin": {
