@@ -1,0 +1,22 @@
+{
+  "name": "validator-rank",
+  "version": "0.1.0",
+  "description": "Free, read-only ranking of Trac mainnet validators: places over 24 h and 7 days, share, last validation, license, balance, my validators highlighted, hourly chart and silence alerts.",
+  "author": "Bitcoiners",
+  "type": "module",
+  "bin": {
+    "validator-rank": "bin/validator-rank.mjs"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "license": "MIT",
+  "private": true,
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "4.6.7"
+  }
+}

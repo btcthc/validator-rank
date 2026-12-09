@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="112 48 216 416" role="img" aria-label="Bitcoiners88">
+<g fill="none" stroke="#fff" stroke-width="30" stroke-linejoin="round" stroke-linecap="round">
+<rect x="132" y="118" width="96" height="138" rx="48"/>
+<rect x="132" y="256" width="96" height="138" rx="48"/>
+<path d="M180 118 H286 A69 69 0 0 1 286 256 H222"/>
+<path d="M222 256 H300 A69 69 0 0 1 300 394 H180"/>
+<path d="M159 68 V106 M201 68 V106 M159 406 V444 M201 406 V444"/>
+</g>
+</svg>

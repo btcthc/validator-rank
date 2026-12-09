@@ -1,0 +1,141 @@
+{
+  "spec": 1,
+  "id": "validator-rank",
+  "name": "Trac Validator Rank",
+  "version": "0.1.0",
+  "description": "Free, read-only ranking of every Trac mainnet validator: places over 24 h and 7 days, share, last validation, license, balance, your validators highlighted with silence alerts, hourly chart.",
+  "toolPrefix": "vrank",
+  "publisher": {
+    "name": "x88btc Alpha",
+    "key": "ed25519:k5LlVOyqWEpj4w44pa37Uch55hgc36jBprjRQIIANBE="
+  },
+  "homepage": "https://github.com/btcthc/validator-rank",
+  "license": "MIT",
+  "compatibility": {
+    "agentHub": ">=0.2.0"
+  },
+  "source": {
+    "type": "github",
+    "repo": "btcthc/validator-rank",
+    "tag": "v0.1.0"
+  },
+  "runtime": {
+    "node": ">=22.13",
+    "install": "npm-ci"
+  },
+  "paths": {
+    "data": "{home}/.validator-rank"
+  },
+  "skill": "SKILL.md",
+  "icon": "assets/icon.svg",
+  "run": {
+    "start": {
+      "argv": [
+        "{node}",
+        "{app}/bin/validator-rank.mjs",
+        "start",
+        "--data",
+        "{data}"
+      ],
+      "mode": "foreground"
+    },
+    "stop": {
+      "argv": [
+        "{node}",
+        "{app}/bin/validator-rank.mjs",
+        "stop",
+        "--data",
+        "{data}"
+      ]
+    },
+    "status": {
+      "argv": [
+        "{node}",
+        "{app}/bin/validator-rank.mjs",
+        "status",
+        "--data",
+        "{data}"
+      ],
+      "json": true,
+      "running": "running"
+    },
+    "logs": {
+      "captured": true
+    },
+    "health": {
+      "argv": [
+        "{node}",
+        "{app}/bin/validator-rank.mjs",
+        "health",
+        "--data",
+        "{data}"
+      ],
+      "expect": "running"
+    }
+  },
+  "mcp": {
+    "transport": "stdio",
+    "argv": [
+      "{node}",
+      "{app}/bin/validator-rank.mjs",
+      "mcp",
+      "--data",
+      "{data}"
+    ],
+    "startsApp": false
+  },
+  "dashboard": {
+    "url": "http://127.0.0.1:7490/"
+  },
+  "secrets": [],
+  "permissions": {
+    "network": [
+      "localhost",
+      "explorer.trac.network"
+    ],
+    "money": false,
+    "moneyTools": [],
+    "files": [],
+    "processes": [],
+    "installScripts": []
+  },
+  "panels": [
+    {
+      "type": "status",
+      "title": "My validators",
+      "wide": true,
+      "source": {
+        "status": "panels.summary"
+      }
+    },
+    {
+      "type": "table",
+      "title": "Places",
+      "wide": true,
+      "source": {
+        "status": "panels.mine"
+      }
+    },
+    {
+      "type": "table",
+      "title": "Top 10 (24 h)",
+      "source": {
+        "status": "panels.top"
+      }
+    },
+    {
+      "type": "list",
+      "title": "Alerts",
+      "source": {
+        "status": "panels.alerts"
+      }
+    },
+    {
+      "type": "form",
+      "title": "Add my validator",
+      "source": {
+        "status": "panels.watch"
+      }
+    }
+  ]
+}

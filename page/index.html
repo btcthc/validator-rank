@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Trac Validator Rank</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js"></script>
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+<header class="top frame">
+  <div class="brand">
+    <img class="mark" src="/b88.svg" alt="B88" width="18" height="23">
+    <div class="brand-text">
+      <h1>Trac Validator Rank</h1>
+      <span class="by">mainnet · by Bitcoiners</span>
+    </div>
+  </div>
+  <div class="top-r">
+    <span class="upd cap" id="updated"></span>
+    <div class="seg lang" role="group" aria-label="Language">
+      <button type="button" data-lang="en">EN</button>
+      <button type="button" data-lang="zh">中文</button>
+      <button type="button" data-lang="ru">RU</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section id="fresh" aria-live="polite"></section>
+
+  <section class="block frame">
+    <div class="sec-h"><h2 data-t="mineTitle">My validators</h2><span class="cap muted" id="mine-sum"></span></div>
+    <div class="cards" id="mine"></div>
+  </section>
+
+  <section class="block frame-soft">
+    <div class="sec-h"><h2 data-t="netTitle">Network</h2></div>
+    <div class="strip" id="net"></div>
+  </section>
+
+  <section class="block frame">
+    <div class="sec-h"><h2 data-t="tableTitle">All validators</h2><span class="cap muted" id="shown"></span></div>
+    <div class="tools">
+      <input id="search" type="search" spellcheck="false" autocomplete="off" aria-label="Search">
+      <div class="seg cap" role="group" id="period">
+        <button type="button" data-p="24h" data-t="p24">24 h</button>
+        <button type="button" data-p="7d" data-t="p7">7 d</button>
+      </div>
+      <label class="check"><input type="checkbox" id="only-mine"><span data-t="onlyMine">Only mine</span></label>
+    </div>
+    <div class="scroll"><table class="rank" id="table"></table></div>
+    <div class="more-row"><button type="button" id="show-all" class="ghost"></button></div>
+  </section>
+
+  <div class="grid2">
+    <section class="block frame-soft">
+      <div class="sec-h"><h2 data-t="holdersTitle">All license holders</h2></div>
+      <p class="muted" id="holders-text"></p>
+      <p class="status-line" id="holders-state" role="status"></p>
+      <div class="row"><button type="button" id="holders-btn" class="primary"></button></div>
+    </section>
+    <section class="block frame-soft">
+      <div class="sec-h"><h2 data-t="alertsTitle">Alerts</h2></div>
+      <ol class="events" id="events"></ol>
+    </section>
+  </div>
+
+  <section class="block frame-soft">
+    <div class="sec-h"><h2 data-t="watchTitle">My validators list</h2></div>
+    <ul class="wlist" id="wlist"></ul>
+    <form class="add" id="addform" autocomplete="off">
+      <input name="address" id="add-address" spellcheck="false" placeholder="trac1…" aria-label="Address" required>
+      <input name="label" id="add-label" maxlength="40" aria-label="Name">
+      <button type="submit" class="primary" data-t="add">Add</button>
+      <p class="hint muted small" data-t="watchHint"></p>
+      <p class="err" id="adderr" role="alert"></p>
+    </form>
+    <form class="interval" id="interval">
+      <label><span data-t="interval"></span>
+        <select id="interval-min"><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select>
+        <span data-t="minutes"></span></label>
+      <span class="muted small" id="interval-msg" role="status"></span>
+    </form>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="sig"><img class="mark" src="/b88.svg" alt="" width="14" height="18"><span>Trac Validator Rank · <b>by Bitcoiners</b></span></div>
+  <p class="muted small" data-t="readOnly"></p>
+  <p class="muted small" data-t="how"></p>
+</footer>
+</body>
+</html>
