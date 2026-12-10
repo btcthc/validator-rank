@@ -4,7 +4,7 @@
 // On 429: pause 60 s and slow down ×1.25 (to one every 3 s at most). Network errors and 5xx: a few retries with back-off.
 export const MAINNET_API = 'https://explorer.trac.network/api';
 export const PAGE = 20;            // the explorer gives at most 20 items per request
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.1';
 export const USER_AGENT = `validator-rank/${VERSION} (+AgentHub app, read-only)`;
 const MAX_BYTES = 2 * 1024 * 1024;
 

@@ -8,17 +8,21 @@ import { VERSION } from './explorer.mjs';
 import { requestHolders } from './holders.mjs';
 import { loadState, rowView, statusOf, tableRows } from './status.mjs';
 import { files, readJson } from './store.mjs';
-import { addWatch, loadWatch, removeWatch } from './watchlist.mjs';
+import { addWatch, addWatchMany, loadWatch, removeWatch } from './watchlist.mjs';
+import { APP_NAME } from './brand.mjs';
 
 const json = value => ({ content: [{ type: 'text', text: JSON.stringify(value) }], structuredContent: value });
 const fail = value => ({ ...json({ ok: false, ...value }), isError: true });
 
 export const HOW = 'Validations are counted from the public records of the Trac mainnet explorer (field va: who validated each record) '
   + 'over the last 24 h and 7 days. Place = 1 + the number of validators with more validations (equal counts share a place). '
-  + 'The table has every validator that validated in the 7 days, the watched ones, and license holders found by the holders scan.';
+  + 'The table has every validator that validated in the 7 days, the watched ones, and license holders found by the holders scan. '
+  + 'placeChange24h/7d: places gained since a day ago (positive = up). A day without downtime: every 4-hour UTC block of the day has a validation. '
+  + 'Badges: top10w (place over 7 days 10 or better), clean7 (7+ days without downtime), climb20 (place over 24 h 20+ better than a week ago), '
+  + 'newcomer (first validation in the last 7 days). Alerts for my validators: silent longer than usual for it; place over 24 h fell sharply in a day.';
 
 export function buildServer(data) {
-  const server = new McpServer({ name: 'validator-rank', version: VERSION });
+  const server = new McpServer({ name: 'validator-rank', title: APP_NAME, version: VERSION });
 
   server.registerTool('status', {
     description: 'Trac mainnet validator ranking, overview: my validators (watched list) with places over 24 h and 7 days, '
@@ -84,14 +88,29 @@ export function buildServer(data) {
       action: z.enum(['list', 'add', 'remove']).optional().describe('list (default without an address), add (default with an address) or remove.'),
       address: z.string().optional().describe('A Trac mainnet address, trac1….'),
       label: z.string().optional().describe('Short name shown on the page, e.g. "node 1". At most 40 characters.'),
+      addresses: z.array(z.string()).max(50).optional().describe('add: several trac1… addresses at once (names are given automatically).'),
     },
-  }, async ({ action, address, label }) => {
-    const act = action ?? (address ? 'add' : 'list');
+  }, async ({ action, address, label, addresses }) => {
+    const act = action ?? (address || addresses?.length ? 'add' : 'list');
     if (act === 'list') return json({ ok: true, mine: loadWatch(data) });
+    if (act === 'add' && addresses?.length) { const r = addWatchMany(data, [...addresses, ...(address ? [address] : [])]); return r.ok ? json({ ...r, mine: loadWatch(data) }) : fail(r); }
     if (!address) return fail({ error: 'Give the address.' });
     const r = act === 'add' ? addWatch(data, address, label) : removeWatch(data, address);
     return r.ok ? json({ ...r, mine: loadWatch(data) }) : fail(r);
   });
+
+  server.registerTool('watch_from_keys', {
+    description: 'Add my Trac mainnet validators from the wallets in AgentHub Keys (the person pressed "From AgentHub Keys" on the '
+      + 'page). Returns the steps: read the public addresses with hub_keys, keep the trac1… ones (not testtrac1…), show them to the '
+      + 'person and add only the ones the person confirms with vrank_watch {addresses}. Changes nothing by itself.',
+    inputSchema: {},
+  }, async () => json({ ok: true, mine: loadWatch(data), steps: [
+    'Call hub_keys. Use only the public addresses it shows (keys[].public.address); never ask for or read a key file.',
+    'Keep addresses that start with trac1 (Trac mainnet). Skip testtrac1… (testnet) and the ones already in "mine".',
+    'Show the person the addresses with the app and key they come from, and ask which of them run a validator.',
+    'Call vrank_watch with { action: "add", addresses: [the confirmed ones] }; then vrank_status shows their places.',
+    'If there is no trac1 address, tell the person and suggest adding the validator address by hand on the page.',
+  ] }));
 
   return server;
 }

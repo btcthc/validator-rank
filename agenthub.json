@@ -1,9 +1,9 @@
 {
   "spec": 1,
   "id": "validator-rank",
-  "name": "Trac Validator Rank",
-  "version": "0.1.0",
-  "description": "Free, read-only ranking of every Trac mainnet validator: places over 24 h and 7 days, my validators with silence alerts, hourly chart.",
+  "name": "TracRank",
+  "version": "0.2.1",
+  "description": "Read-only ranking of Trac mainnet validators: places over 24 h and 7 days, trends, badges, share cards, alerts for my validators.",
   "toolPrefix": "vrank",
   "publisher": {
     "name": "x88btc Alpha",
@@ -17,7 +17,7 @@
   "source": {
     "type": "github",
     "repo": "btcthc/validator-rank",
-    "tag": "v0.1.0"
+    "tag": "v0.2.1"
   },
   "runtime": {
     "node": ">=22.13",

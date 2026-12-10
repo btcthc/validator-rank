@@ -18,7 +18,7 @@ test('MCP tools', async () => {
   await client.connect(new StdioClientTransport({ command: process.execPath, args: [bin, 'mcp', '--data', data], stderr: 'ignore' }));
   try {
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map(t => t.name).sort(), ['status', 'table', 'validator', 'watch']);
+    assert.deepEqual(tools.map(t => t.name).sort(), ['status', 'table', 'validator', 'watch', 'watch_from_keys']);
     for (const t of tools) {
       assert.ok(t.description?.length > 60, `${t.name} has a description`);
       for (const [name, p] of Object.entries(t.inputSchema.properties ?? {})) assert.ok(p.description, `${t.name}.${name} is described`);

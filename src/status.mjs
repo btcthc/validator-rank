@@ -3,6 +3,8 @@ import { explorerLink, shortAddress } from './address.mjs';
 import { daemonPid } from './daemon.mjs';
 import { jobView, loadJob } from './holders.mjs';
 import { currentLang, dur, judgeText, LANGS, t } from './i18n.mjs';
+import { dropLimit } from './insights.mjs';
+import { APP_NAME } from './brand.mjs';
 import { files, readJson } from './store.mjs';
 import { loadSettings, loadWatch } from './watchlist.mjs';
 
@@ -19,6 +21,10 @@ export function rowView(r, now = Date.now()) {
     place7d: r.placeN, validations7d: r.dN, share7d: r4(r.shareN),
     lastValidationAt: iso(r.last), minutesSinceValidation: r.last ? Math.round((now - r.last) / 60_000) : null,
     balanceTrac: r.balance, stakedTrac: r.staked, silent7d: r.dN === 0,
+    place24hDayAgo: r.prevPlace1 ?? null, place7dDayAgo: r.prevPlaceN ?? null,
+    placeChange24h: r.prevPlace1 ? r.prevPlace1 - r.place1 : null, placeChange7d: r.prevPlaceN ? r.prevPlaceN - r.placeN : null,
+    placeWeekAgo: r.weekPlace ?? null, weekAgoDay: r.weekDay ?? null, climbWeek: r.climb ?? null,
+    daysWithoutDowntime: r.streak ?? 0, firstValidationSeenAt: iso(r.firstAt), badges: r.badges ?? [],
   };
 }
 
@@ -84,13 +90,17 @@ export function statusOf(data, { now = Date.now(), lang: forced } = {}) {
     mine: {
       columns: [
         { key: 'lamp', label: '', format: 'chip' }, { key: 'name', label: t(lang, 'cValidator') }, { key: 'license', label: t(lang, 'cLicense'), align: 'end', format: 'mono' },
-        { key: 'p1', label: t(lang, 'place24'), align: 'end', format: 'mono' }, { key: 'p7', label: t(lang, 'place7'), align: 'end', format: 'mono' },
-        { key: 'last', label: t(lang, 'lastVal') }, { key: 'state', label: '' },
+        { key: 'p1', label: t(lang, 'place24'), align: 'end', format: 'mono' }, { key: 'trend', label: t(lang, 'cTrend'), format: 'chip' },
+        { key: 'p7', label: t(lang, 'place7'), align: 'end', format: 'mono' }, { key: 'streak', label: t(lang, 'streak'), align: 'end', format: 'mono' },
+        { key: 'badges', label: t(lang, 'cBadges') }, { key: 'last', label: t(lang, 'lastVal') }, { key: 'state', label: '' },
       ],
       rows: mine.map(m => ({
         lamp: { text: '●', tone: m.level === 'ok' ? 'ok' : m.level === 'bad' ? 'bad' : m.level === 'warn' ? 'warn' : undefined },
         name: `${m.label} · ${shortAddress(m.address)}`, license: m.license ? '#' + m.license : '—',
-        p1: m.place24h ? `#${m.place24h} · ${m.validations24h}` : '—', p7: m.place7d ? `#${m.place7d} · ${m.validations7d}` : '—',
+        p1: m.place24h ? `#${m.place24h} · ${m.validations24h}` : '—',
+        trend: m.placeChange24h ? { text: (m.placeChange24h > 0 ? '↑' : '↓') + Math.abs(m.placeChange24h), tone: m.placeChange24h > 0 ? 'ok' : 'warn' } : { text: '—' },
+        streak: t(lang, 'streakDays', { n: m.daysWithoutDowntime ?? 0 }),
+        badges: (m.badges ?? []).map(b => t(lang, 'b_' + b)).join(' · ') || '—', p7: m.place7d ? `#${m.place7d} · ${m.validations7d}` : '—',
         last: m.lastValidationAt ? ago(now - Date.parse(m.lastValidationAt)) : '—', state: t(lang, 'level_' + m.level),
       })),
       empty: t(lang, 'mineEmpty'),
@@ -121,10 +131,13 @@ export function statusOf(data, { now = Date.now(), lang: forced } = {}) {
     running: !!pid, pid, lang, langs: LANGS, updated: iso(s?.updated), dataAt: iso(s?.dataAt),
     dataAgeMinutes: s?.dataAt ? Math.round((now - s.dataAt) / 60_000) : null, stale, error: s?.syncError ?? null,
     covered: s?.covered ?? false, coverHours: net?.coverHours ? Math.round(net.coverHours * 10) / 10 : 0,
-    settings: { intervalMinutes: settings.intervalMinutes },
+    name: APP_NAME, settings: { intervalMinutes: settings.intervalMinutes, hubAlerts: settings.hubAlerts },
+    agentHub: { connected: !!s?.hub?.available, open: s?.hub?.open ?? 0, error: s?.hub?.error ?? null },
+    rules: { dropPlaces: dropLimit(net?.validators), silent: 'max(4 × its median gap, 1.25 × its 90th-percentile gap, 30 min); bad at 2 ×', dayWithoutDowntime: 'every 4-hour UTC block of the day has a validation' },
     network: net && { validators: net.validators, active24h: net.active1, active7d: net.activeN, silent7d: net.silent,
       median24h: net.median1, median7d: net.medianN, validations24h: net.validations1, validations7d: net.validationsN,
-      records7d: net.records, newestRecordAt: iso(net.newestAt), licenses: net.licenses, leader24h: net.leader },
+      records7d: net.records, newestRecordAt: iso(net.newestAt), licenses: net.licenses, leader24h: net.leader,
+      top10From24h: net.top10At ?? null, historyDays: net.historyDays ?? 0 },
     requests: s?.requests ? { total: s.requests.requests, limited: s.requests.limited, spacingMs: s.requests.spacingMs } : null,
     mine, attention: attention.length, holders, events, panels,
   };

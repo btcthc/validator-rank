@@ -40,21 +40,26 @@ export function judge(row, times, R, { now = Date.now(), dataAt = null, ownAt = 
   return { level: silentMin === null ? 'info' : 'ok', key: silentMin === null ? 'noneYet' : 'ok', params, limits };
 }
 
-/** Compare with the open conditions: an event when a validator goes to warn/bad, gets worse, or comes back. */
+/**
+ * Compare with the open conditions: an event when a condition goes to warn/bad, gets worse, or comes back.
+ * Each result is { id (default: address), address, label, level, key, params, backKey? }; other levels (info, unknown)
+ * leave an open condition as it is.
+ */
 export function diffAlerts(prev, results, now = Date.now()) {
   const open = { ...(prev?.open ?? {}) };
   const events = [];
   for (const r of results) {
-    const was = open[r.address] ?? null;
+    const id = r.id ?? r.address;
+    const was = open[id] ?? null;
     const bad = r.level === 'warn' || r.level === 'bad';
     if (bad && was !== r.level && !(was === 'bad' && r.level === 'warn')) {
       events.push({ at: now, kind: 'raised', level: r.level, address: r.address, label: r.label, key: r.key, params: r.params });
-      open[r.address] = r.level;
+      open[id] = r.level;
     } else if (!bad && was && r.level === 'ok') {
-      events.push({ at: now, kind: 'cleared', level: 'ok', address: r.address, label: r.label, key: 'back', params: r.params });
-      delete open[r.address];
-    } else if (bad && was === 'bad' && r.level === 'warn') open[r.address] = 'bad';
+      events.push({ at: now, kind: 'cleared', level: 'ok', address: r.address, label: r.label, key: r.backKey ?? 'back', params: r.params });
+      delete open[id];
+    } else if (bad && was === 'bad' && r.level === 'warn') open[id] = 'bad';
   }
-  for (const a of Object.keys(open)) if (!results.some(r => r.address === a)) delete open[a];
+  for (const a of Object.keys(open)) if (!results.some(r => (r.id ?? r.address) === a)) delete open[a];
   return { open, events: [...events.reverse(), ...(prev?.events ?? [])].slice(0, MAX_EVENTS) };
 }

@@ -10,7 +10,9 @@ import { requestHolders } from './holders.mjs';
 import { LANGS, saveLang, TEXT } from './i18n.mjs';
 import { statusOf } from './status.mjs';
 import { files, readJson } from './store.mjs';
-import { addWatch, removeWatch, saveSettings } from './watchlist.mjs';
+import { addWatchMany, removeWatch, saveSettings } from './watchlist.mjs';
+import { hubApi, keysTask } from './hubalerts.mjs';
+import { APP_NAME, APP_BY } from './brand.mjs';
 
 export const DEFAULT_PORT = Number(process.env.VRANK_PORT) || 7490;
 const HOST = '127.0.0.1';
@@ -30,7 +32,7 @@ const STATIC = {
 };
 const SECURITY = {
   'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store',
-  'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; "
+  'content-security-policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; connect-src 'self'; "
     + "font-src 'self'; base-uri 'none'; form-action 'none'",
   // No frame-ancestors: AgentHub shows this page in a frame from its own loopback port, which the app cannot know.
 };
@@ -60,7 +62,7 @@ export function handler(data, { port = DEFAULT_PORT } = {}) {
         }
         if (path === '/api/state') {
           const { panels, ...s } = statusOf(data);
-          return send(res, 200, { ...s, rows: readJson(files(data).state, null)?.rows ?? [] });
+          return send(res, 200, { ...s, hubApi: !!hubApi(), rows: readJson(files(data).state, null)?.rows ?? [] });
         }
         if (path === '/api/hours') {
           const c = checkAddress(url.searchParams.get('address'));
@@ -68,7 +70,7 @@ export function handler(data, { port = DEFAULT_PORT } = {}) {
           const h = readJson(files(data).hours, null);
           return send(res, 200, { start: h?.start ?? null, step: h?.step ?? 3600_000, counts: h?.by?.[c.address] ?? null });
         }
-        if (path === '/api/i18n') return send(res, 200, { langs: LANGS, text: TEXT });
+        if (path === '/api/i18n') return send(res, 200, { name: APP_NAME, by: APP_BY, langs: LANGS, text: TEXT });
         return send(res, 404, { error: 'not found' });
       }
       if (req.method !== 'POST') return send(res, 405, { error: 'method not allowed' });
@@ -77,7 +79,8 @@ export function handler(data, { port = DEFAULT_PORT } = {}) {
       }
       const body = await readBody(req);
       let out;
-      if (path === '/api/watch') out = addWatch(data, body.address, body.label);
+      if (path === '/api/watch') out = addWatchMany(data, body.address, body.label);
+      else if (path === '/api/keys') out = await keysTask();
       else if (path === '/api/unwatch') out = removeWatch(data, body.address);
       else if (path === '/api/settings') out = saveSettings(data, body);
       else if (path === '/api/lang') { const lang = saveLang(data, body.lang); out = lang ? { ok: true, lang } : { ok: false, error: 'en, zh or ru' }; }

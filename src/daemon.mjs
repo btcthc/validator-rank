@@ -8,6 +8,10 @@ import { decode, encode, syncRecords, coverHours, DAY, WINDOW_DAYS } from './rec
 import { ensureData, files, mtime, readJson, writeJson } from './store.mjs';
 import { loadJob, runHolders, RETRY_MS } from './holders.mjs';
 import { loadSettings, loadWatch } from './watchlist.mjs';
+import { dailyStats, enrich, judgeDrop, mergeHistory } from './insights.mjs';
+import { syncHubAlerts } from './hubalerts.mjs';
+import { currentLang, judgeText, t } from './i18n.mjs';
+import { HOUR } from './records.mjs';
 import { existsSync, renameSync } from 'node:fs';
 
 const INFO_TTL = DAY, MINE_INFO_TTL = 30 * 60_000, INFO_PER_PASS = 60;
@@ -68,19 +72,41 @@ export async function runPass(data, ctx = createContext(data), now = Date.now())
   }
 
   const lastSeen = Object.fromEntries(Object.entries(ctx.lastSeen).filter(([, v]) => v?.value).map(([a, v]) => [a, v.value]));
-  const R = computeRanking({ records: cache.map, info, mine, lastSeen, now, coverHours: coverHours(cache, now) });
+  const ch = coverHours(cache, now), oldest = cache.map.size ? now - ch * HOUR : NaN;
+  const R = computeRanking({ records: cache.map, info, mine, lastSeen, now, coverHours: ch });
   const { hours, times, rows, ...net } = R;
+  // Places a day and a week ago, days without downtime, badges (history: one line per UTC day, 35 days).
+  const today = dailyStats(cache.map, { now, oldest });
+  const history = mergeHistory(readJson(f.history, null), today.days, now);
+  writeJson(f.history, history);
+  Object.assign(net, enrich(rows, { records: cache.map, history, oldest, now, covered: cache.covered, days: R.days, today }));
   const byAddr = new Map(rows.map(r => [r.address, r]));
   const judged = watch.map(e => {
     const row = byAddr.get(e.address) ?? { address: e.address, dN: 0, d1: 0, last: lastSeen[e.address] ?? null, validator: info[e.address]?.validator ?? null };
     return { address: e.address, label: e.label, ...judge(row, times[e.address] ?? [], R, { now, dataAt, ownAt: ctx.lastSeen[e.address]?.own ?? null }) };
   });
+  // "My place dropped sharply": judged only on fresh data.
+  const drops = watch.map(e => ({ id: 'drop:' + e.address, address: e.address, label: e.label, backKey: 'dropBack',
+    ...(sync ? judgeDrop(byAddr.get(e.address), net.validators) : { level: 'unknown', key: 'dropUnknown', params: {} }) }));
   const prevAlerts = readJson(f.alerts, {}) ?? {};
-  writeJson(f.alerts, diffAlerts(prevAlerts, judged, now));
+  const alerts = diffAlerts(prevAlerts, [...judged, ...drops], now);
+  writeJson(f.alerts, alerts);
+  // The open ones go to AgentHub notifications (page, system, Telegram) when AgentHub runs the app.
+  const settings = loadSettings(data), lang = currentLang(data);
+  const all = [...judged, ...drops];
+  const wanted = Object.entries(alerts.open).map(([id, level]) => {
+    const r = all.find(x => (x.id ?? x.address) === id);
+    if (!r) return null;
+    const isDrop = id.startsWith('drop:');
+    const j = isDrop && r.level !== 'warn' ? alerts.events.find(e => e.kind === 'raised' && e.key === 'drop' && e.address === r.address) ?? r : r;
+    return { key: (isDrop ? 'drop:' : 'silent:') + r.address, level: level === 'bad' ? 'alarm' : 'warn',
+      title: `${r.label}: ${t(lang, isDrop ? 'dropTitle' : 'level_' + level)}`, text: judgeText(lang, j) };
+  }).filter(Boolean);
+  const hub = await (ctx.syncHub ?? syncHubAlerts)(data, wanted, { log, enabled: settings.hubAlerts });
   writeJson(f.hours, hours);
   const state = {
     updated: now, dataAt, syncError, covered: cache.covered, records: cache.map.size, sync,
-    requests: { ...explorer.stats }, network: net, rows, mine: judged,
+    requests: { ...explorer.stats }, network: net, rows, mine: judged, drops, hub,
   };
   writeJson(f.state, state);
   return state;
@@ -115,7 +141,7 @@ export async function runDaemon(data, { port } = {}) {
   try { server = await startServer(data, { port }); }
   catch (error) {
     if (error?.code !== 'EADDRINUSE') throw error;
-    console.error(`validator-rank: port ${error.port} is busy (another Trac Validator Rank is running?). Stop it or set VRANK_PORT.`);
+    console.error(`validator-rank: port ${error.port} is busy (another TracRank is running?). Stop it or set VRANK_PORT.`);
     process.exit(1);
   }
   ctx.log(`validator-rank started, data ${data}, page ${server.url}`);

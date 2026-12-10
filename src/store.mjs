@@ -12,6 +12,8 @@ export const files = data => ({
   state: join(data, 'state.json'),        // the last pass: the ranking table, network numbers, my validators
   hours: join(data, 'hours.json'),        // validations per hour of every validator over 7 days (for the chart)
   alerts: join(data, 'alerts.json'),      // open conditions and the events log
+  history: join(data, 'history.json'),    // per UTC day: place, validations, without downtime (35 days)
+  hubAlerts: join(data, 'hub-alerts.json'), // alerts sent to AgentHub notifications and still open there
   import: join(data, 'import-records.json'), // optional seed of records (prototype format), merged once
   pid: join(data, 'daemon.pid'),
 });

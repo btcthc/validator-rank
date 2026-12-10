@@ -26,7 +26,7 @@ export function checkAddress(input) {
   const a = raw.toLowerCase();
   const sep = a.lastIndexOf('1');
   const hrp = sep > 0 ? a.slice(0, sep) : '';
-  if (hrp === 'testtrac') return { ok: false, error: 'This is a testnet address (testtrac1…). Trac Validator Rank covers the Trac mainnet (trac1…).' };
+  if (hrp === 'testtrac') return { ok: false, error: 'This is a testnet address (testtrac1…). TracRank covers the Trac mainnet (trac1…).' };
   if (hrp !== HRP) return { ok: false, error: 'A Trac mainnet address starts with trac1.' };
   const body = a.slice(sep + 1);
   if (body.length < 7) return { ok: false, error: 'This address is too short.' };

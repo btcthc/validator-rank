@@ -7,7 +7,7 @@
 // New records arriving while reading only shift pages back: a record is seen twice (kept once by id), never skipped.
 export const HOUR = 3600_000, DAY = 24 * HOUR;
 export const WINDOW_DAYS = 7;
-export const KEEP_MS = 8 * DAY;
+export const KEEP_MS = 8 * DAY + 2 * HOUR; // 7 days + the day before, for the places a day ago
 
 /** Disk form: { v: 1, syncedAt, covered, addrs: [...], rows: [[id, atSeconds, vaIndex, type]] } ↔ memory form. */
 export function decode(disk) {
