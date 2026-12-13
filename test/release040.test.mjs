@@ -59,10 +59,10 @@ test('run token: a foreign process with the PID in daemon.pid is not taken for t
   assert.equal(await daemonRunning(data, { pinger: async () => ({ token: 'b'.repeat(32) }) }), null, 'another TracRank answers with another token');
   const ok = await daemonRunning(data, { pinger: async () => ({ token: 'a'.repeat(32) }) });
   assert.equal(ok.pid, process.pid); assert.equal(ok.url, 'http://127.0.0.1:1/');
-  // fallback by command line: on Linux /proc tells, on macOS ps tells, elsewhere unknown (null)
+  // fallback by command line: on Linux /proc tells, elsewhere unknown (null): the token decides
   assert.equal(looksLikeOurs(123, { platform: 'linux', readProc: () => 'node\0/usr/bin/sleep\0' }), false);
   assert.equal(looksLikeOurs(123, { platform: 'linux', readProc: () => 'node\0/x/bin/validator-rank.mjs\0start' }), true);
-  assert.equal(looksLikeOurs(123, { platform: 'darwin', ps: () => 'node /x/bin/validator-rank.mjs start\n' }), true);
+  assert.equal(looksLikeOurs(123, { platform: 'darwin' }), null);
   assert.equal(looksLikeOurs(123, { platform: 'win32' }), null);
   assert.equal(daemonPid(data, { platform: 'linux', readProc: () => 'bash' }), null);
   writeJson(files(data).pid, { pid: null });

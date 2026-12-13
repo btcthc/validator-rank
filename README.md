@@ -68,9 +68,9 @@ ssh -L 7490:127.0.0.1:7490 user@your-server
 
 ### Notes in the install review
 
-The AgentHub install review lists a few notes about the bundled font files (IBM Plex, Roboto Flex, Tektur under the
-SIL Open Font License in `assets/fonts`): they are binary files the scanner cannot read as code. They are fonts for the
-page and the share card, nothing runs from them.
+The AgentHub install review of 0.4.1 shows two notes, no warnings: both point at `localhost` inside the `hono` web
+framework that ships with the MCP SDK (`node_modules/hono/dist/…/hono-base.js`). TracRank never loads that code; its
+own page listens on 127.0.0.1 only. The app starts no other programs and reads no files outside its data folder.
 
 ### Uninstall
 
@@ -120,6 +120,6 @@ TracRank 是一个免费、只读的 **Trac 主网** 验证节点排名应用，
 
 **在 VPS 上**：页面只监听 127.0.0.1，可通过 SSH 隧道打开：`ssh -L 7490:127.0.0.1:7490 user@your-server`，然后在本机打开 http://127.0.0.1:7490/。
 
-**安装审查中的提示**：AgentHub 安装审查会对打包的字体文件（`assets/fonts`，SIL Open Font License）给出几条提示：这些是扫描器无法当作代码读取的二进制字体文件，只用于页面和分享卡片。
+**安装审查中的提示**：0.4.1 的 AgentHub 安装审查只有两条提示、没有警告：都指向 MCP SDK 附带的 `hono` 框架中的 `localhost`（`node_modules/hono/dist/…/hono-base.js`）。TracRank 不会加载这段代码；它自己的页面只监听 127.0.0.1。应用不启动其他程序，也不读取数据文件夹以外的文件。
 
 **卸载**：在 AgentHub 中卸载会移除应用；您的列表、历史和签名名称保留在 `~/.validator-rank`，如需删除请手动删除该文件夹。

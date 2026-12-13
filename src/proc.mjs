@@ -1,9 +1,8 @@
 // Is the daemon of this data folder running? A PID alone is not proof: after an unclean shutdown (a WSL restart, a
 // crash) the PID in daemon.pid may belong to another process. So the daemon writes a random run token to daemon.pid
 // and serves it on its loopback page (GET /api/ping). A matching token is proof on every platform (Linux, macOS,
-// Windows). When the page cannot be asked (a synchronous caller, a slow answer), the fallback is the PID plus, where the
-// system tells it, the process's command line (/proc on Linux, ps on macOS).
-import { execFileSync } from 'node:child_process';
+// Windows). When the page cannot be asked (a synchronous caller, a slow answer), the fallback is the PID plus, on Linux,
+// the process's command line from /proc. The app starts no other program for this.
 import { readFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { files, readJson } from './store.mjs';
@@ -19,12 +18,9 @@ export function pidRecord(data) {
 const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; } };
 
 /** true / false when the system can tell whether the PID runs validator-rank; null when it cannot. */
-export function looksLikeOurs(pid, { platform = process.platform, readProc = p => readFileSync(p, 'utf8'), ps = pidArg => execFileSync('ps', ['-o', 'command=', '-p', pidArg], { encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'] }) } = {}) {
-  try {
-    if (platform === 'linux') return /validator-rank/.test(readProc(`/proc/${pid}/cmdline`).replace(/\0/g, ' '));
-    if (platform === 'darwin' || platform === 'freebsd' || platform === 'openbsd') return /validator-rank/.test(ps(String(pid)));
-  } catch { return platform === 'linux' ? false : null; }
-  return null;
+export function looksLikeOurs(pid, { platform = process.platform, readProc = p => readFileSync(p, 'utf8') } = {}) {
+  if (platform !== 'linux') return null;
+  try { return /validator-rank/.test(readProc(`/proc/${pid}/cmdline`).replace(/\0/g, ' ')); } catch { return false; }
 }
 
 /** Synchronous best guess: the PID when the process is alive and (where the system can tell) runs validator-rank. */

@@ -1,6 +1,6 @@
 {
   "name": "validator-rank",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Read-only ranking of Trac mainnet validators: places, active blocks, estimated earnings, signed names and alerts for your own.",
   "author": "88",
   "type": "module",

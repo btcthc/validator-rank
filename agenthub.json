@@ -2,7 +2,7 @@
   "spec": 1,
   "id": "validator-rank",
   "name": "TracRank",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Read-only ranking of Trac mainnet validators: places, active blocks, estimated earnings, signed names and alerts for your own.",
   "toolPrefix": "vrank",
   "publisher": {
@@ -17,7 +17,7 @@
   "source": {
     "type": "github",
     "repo": "btcthc/validator-rank",
-    "tag": "v0.4.0"
+    "tag": "v0.4.1"
   },
   "runtime": {
     "node": ">=22.13",
