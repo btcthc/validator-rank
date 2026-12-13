@@ -4,8 +4,8 @@ try { if (window.top !== window.self) document.documentElement.classList.add('em
 catch { document.documentElement.classList.add('embedded'); }
 
 (() => {
-  let TEXT = null, NAME = 'TracRank', BY = 'by Bitcoiners', S = null, lang = 'en', period = '24h', onlyMine = false, query = '', showAll = false;
-  let selected = null, chartSpan = 48, hours = {}, holdersArm = false;
+  let TEXT = null, NAME = 'TracRank', BY = 'by 88', S = null, lang = 'en', period = '24h', onlyMine = false, query = '', showAll = false;
+  let selected = null, chartSpan = 48, hours = {}, groupFilter = null, claimFor = {}, pasteFor = {};
   const armed = new Set();
   const $ = id => document.getElementById(id);
   const t = (key, p = {}) => String(TEXT?.[lang]?.[key] ?? TEXT?.en?.[key] ?? key)
@@ -42,7 +42,24 @@ catch { document.documentElement.classList.add('embedded'); }
   }
   const ago = at => { if (!at) return t('never'); const m = (Date.now() - Date.parse(at)) / 60000; return m < 1 ? t('justNow') : t('ago', { n: dur(m) }); };
   const hhmm = at => (at ? new Date(at).toISOString().slice(11, 16) + ' UTC' : '—');
-  const judge = j => { if (!j) return ''; const p = j.params ?? {}; return t('a_' + (j.key ?? 'ok'), { minutes: dur(p.minutes), warn: dur(p.warn), usual: dur(p.usual) }); };
+  const judge = j => {
+    if (!j) return '';
+    const p = j.params ?? {}, money = ['lowBalance', 'balanceOk'].includes(j.key);
+    return t('a_' + (j.key ?? 'ok'), { minutes: dur(p.minutes), warn: money ? num(p.warn, 2) : dur(p.warn), usual: dur(p.usual),
+      from: p.from, to: p.to, places: p.places, limit: p.limit, balance: num(p.balance, 2), alarm: num(p.alarm, 2) });
+  };
+
+  /** An error answer in the page's language: by its code, else the English sentence. */
+  function errText(r) {
+    if (!r) return t('e_error');
+    if (r.code === 'some' && Array.isArray(r.failed)) return t('e_some') + ' ' + r.failed.map(f => `${f.input}: ${t('e_' + f.code, f.params ?? {})}`).join(' · ');
+    if (r.code && TEXT?.en?.['e_' + r.code]) return t('e_' + r.code, r.params ?? {});
+    return r.error ?? t('e_error');
+  }
+  const tnk = (v, d = 2) => (v === null || v === undefined ? '—' : num(v, d) + ' TNK');
+  const earnText = v => (v === null || v === undefined ? '—' : '≈ ' + tnk(v, 2));
+  const blocksText = (b, long = true) => (b?.d7 === null || b?.d7 === undefined ? '—'
+    : `${pct(b.d7)}${b.blocks7d ? ' · ' + b.blocks7d : ''}${long && b.networkPercentile !== null && b.networkPercentile !== undefined ? ' · ' + t('pctBetter', { n: b.networkPercentile }) : ''}`);
 
   // The judgement was made at the last pass; minutes since the last validation are shown as of now.
   const live = (j, lastAt) => (j && lastAt && ['ok', 'silent'].includes(j.key) ? { ...j, params: { ...j.params, minutes: (Date.now() - Date.parse(lastAt)) / 60000 } } : j);
@@ -58,11 +75,37 @@ catch { document.documentElement.classList.add('embedded'); }
     $('search').placeholder = t('search');
     $('add-label').placeholder = t('name');
     $('add-address').placeholder = 'trac1…';
+    $('top-address').placeholder = 'trac1… / 129';
+    $('top-label').placeholder = t('name');
+    $('by').textContent = `${t('mainnet')} · ${BY}`;
+    $('lang-group').setAttribute('aria-label', t('ariaLang'));
+    $('search').setAttribute('aria-label', t('search'));
+    for (const id of ['add-address', 'top-address']) $(id).setAttribute('aria-label', t('address'));
+    for (const id of ['add-label', 'top-label']) $(id).setAttribute('aria-label', t('name'));
     document.title = NAME;
     for (const el of document.querySelectorAll('.app-name')) el.textContent = NAME;
   }
   const arrow = d => (d === null || d === undefined ? null : d === 0 ? h('span', { class: 'chg' }, '=') : h('span', { class: 'chg ' + (d > 0 ? 'up' : 'down') }, (d > 0 ? '↑' : '↓') + Math.abs(d)));
-  const badgeTags = (list, cls = '') => (list ?? []).map(b => h('span', { class: 'badge ' + cls, title: t('r_' + b) }, t('b_' + b)));
+  const badgeTags = (list, cls = '') => (list ?? []).map(b => h('span', { class: 'badge ' + cls + (b === 'silent' ? ' warnb' : ''), title: t('r_' + b) }, t('b_' + b)));
+  const TAGS = ['top10w', 'veteran', 'clean7', 'climb20', 'newcomer', 'silent'];
+  const groupOf = id => (S?.groups?.list ?? []).find(g => g.id === id) ?? null;
+  const rowOf = a => (S?.rows ?? []).find(r => r.address === a) ?? null;
+  const nickOf = a => rowOf(a)?.nick ?? short(a);
+  /** Name parts: my label, or the verified name with a check mark, or the nickname; the nickname also under my label. */
+  function nameEl(r, { withNick = true } = {}) {
+    const out = [];
+    if (r.mine) out.push(h('span', { class: 'nm' }, r.mine));
+    if (r.name) out.push(h('span', { class: 'vn', title: t('verifiedHint') }, r.name, h('i', { class: 'tick', 'aria-label': t('verified') }, '✓')));
+    if (!r.mine && !r.name) out.push(h('span', { class: 'nk', title: t('nickHint') }, r.nick ?? short(r.address)));
+    else if (withNick && r.nick) out.push(h('span', { class: 'nk sub', title: t('nickHint') }, r.nick));
+    return out;
+  }
+  const groupChip = r => {
+    const g = r.group && groupOf(r.group);
+    if (!g) return null;
+    return h('button', { type: 'button', class: 'grp', title: t('likelyOwner') + ' — ' + t('groupWhyShort', { name: g.name }),
+      onclick: e => { e.stopPropagation(); groupFilter = groupFilter === g.id ? null : g.id; renderTable(); } }, t('operator', { name: g.name }) + ' · ' + g.members.length);
+  };
 
   function renderTop() {
     const u = $('updated'); u.replaceChildren();
@@ -71,14 +114,20 @@ catch { document.documentElement.classList.add('embedded'); }
     const f = $('fresh'); f.replaceChildren();
     if (!S?.dataAt) f.append(h('p', { class: 'banner' }, t('waiting')));
     else if (S.stale) f.append(h('p', { class: 'banner bad' }, t('stale', { time: hhmm(S.dataAt), error: S.error ?? '—' })));
-    if (S?.dataAt && !S.covered) f.append(h('p', { class: 'banner' }, t('filling', { h: Math.round(S.coverHours) })));
+    if (S?.dataAt && !S.covered) f.append(h('p', { class: 'banner' }, t('filling', { h: Math.min(168, Math.round(S.coverHours)) })));
+    if (S?.dataFormat) f.append(h('p', { class: 'banner bad' }, t('dataFormat', S.dataFormat)));
+    if (S?.incident) f.append(h('p', { class: 'banner bad' }, t(S.incident.key, { ...S.incident, minutes: dur(S.incident.minutes) })));
   }
 
   function renderMine() {
     const box = $('mine'); box.replaceChildren();
     const of = S?.network?.validators, med = S?.network?.median24h, top10 = S?.network?.top10From24h;
     $('mine-sum').textContent = S?.mine?.length ? `${S.mine.filter(m => m.level === 'ok').length} / ${S.mine.length} · ${t('level_ok')}` : '';
-    if (!S?.mine?.length) { box.append(h('p', { class: 'empty' }, t('mineEmpty'))); return; }
+    if (!S?.mine?.length) {
+      box.append(h('div', { class: 'empty' }, h('p', {}, t('mineEmpty')),
+        h('button', { type: 'button', class: 'primary', onclick: () => { $('addbox').scrollIntoView({ block: 'center' }); $('top-address').focus(); } }, t('addEmptyBtn'))));
+      return;
+    }
     for (const m of S.mine) {
       const j = S.mineJudged?.[m.address];
       const tone = m.level === 'bad' ? 'bad' : m.level === 'warn' ? 'warn' : '';
@@ -87,7 +136,8 @@ catch { document.documentElement.classList.add('embedded'); }
       const vsTop = top10 === null || top10 === undefined ? '—' : d >= top10 && m.place24h <= 10 ? t('inTop10') : t('toTop10', { n: num(Math.max(1, top10 - d)) });
       box.append(h('div', { class: `card ${tone}${selected === m.address ? ' sel' : ''}` },
         h('button', { type: 'button', class: 'card-h', onclick: () => select(m.address, true) },
-          h('i', { class: 'lamp ' + (m.level === 'ok' ? 'ok' : tone) }), h('b', {}, m.label), h('span', { class: 'addr' }, short(m.address))),
+          h('i', { class: 'lamp ' + (m.level === 'ok' ? 'ok' : tone) }), h('b', {}, m.label), h('span', { class: 'nk sub' }, m.nickname ?? ''),
+          rowOf(m.address)?.name ? h('span', { class: 'vn' }, rowOf(m.address).name, h('i', { class: 'tick' }, '✓')) : null, h('span', { class: 'addr' }, short(m.address))),
         h('div', { class: 'places' },
           h('div', {}, h('div', { class: 'cap muted' }, t('place24')),
             h('div', { class: 'bigrow' }, h('span', { class: 'big' }, m.place24h ? '#' + m.place24h : '—'), arrow(m.placeChange24h)),
@@ -103,9 +153,19 @@ catch { document.documentElement.classList.add('embedded'); }
           h('dt', { title: t('streakHint') }, t('streak')), h('dd', { title: t('streakHint') }, m.daysWithoutDowntime ? t('streakDays', { n: m.daysWithoutDowntime }) : t('streakNone')),
           h('dt', {}, t('lastVal')), h('dd', {}, m.lastValidationAt ? ago(m.lastValidationAt) : '—'),
           h('dt', {}, t('license')), h('dd', {}, m.license ? '#' + m.license : '—'),
-          h('dt', {}, t('balance')), h('dd', {}, m.balanceTrac === null || m.balanceTrac === undefined ? '—' : num(m.balanceTrac, 2) + ' TRAC')),
-        h('div', { class: 'badges' }, ...(m.badges?.length ? badgeTags(m.badges, 'on') : [h('span', { class: 'muted small' }, t('noBadges'))])),
+          h('dt', {}, t('balance')), h('dd', { class: ['warn', 'bad'].includes(m.balanceAlert?.level) ? 'neg' : '' }, tnk(m.balanceTnk)),
+          h('dt', { title: t('activeBlocksHint') }, t('activeBlocks7')), h('dd', { title: m.activeBlocks?.networkPercentile !== null && m.activeBlocks?.networkPercentile !== undefined ? t('pctBetter', { n: m.activeBlocks.networkPercentile }) : t('activeBlocksHint') }, blocksText(m.activeBlocks, false)),
+          h('dt', { title: t('earnNote') }, t('earn24')), h('dd', { title: t('earnNote') }, earnText(m.estimatedEarningsTnk?.h24)),
+          h('dt', { title: t('earnNote') }, t('earn7')), h('dd', { title: t('earnNote') }, earnText(m.estimatedEarningsTnk?.d7)),
+          h('dt', { title: t('earnNote') }, t('earn30')), h('dd', { title: t('earnNote') }, m.estimatedEarningsTnk?.d30 === null || m.estimatedEarningsTnk?.d30 === undefined ? h('span', { class: 'muted' }, t('earnLater')) : earnText(m.estimatedEarningsTnk.d30))),
+        h('div', { class: 'badges' }, ...((m.tags ?? m.badges)?.length ? badgeTags(m.tags ?? m.badges, 'on') : [h('span', { class: 'muted small' }, t('noBadges'))]),
+          (() => { const r = rowOf(m.address); return r ? groupChip(r) : null; })()),
         h('p', { class: 'say' }, j ? judge(live(j, m.lastValidationAt)) : t('level_' + m.level)),
+        ['warn', 'bad'].includes(m.role?.level) ? h('p', { class: 'say bad' }, judge(m.role)) : null,
+        ['warn', 'bad'].includes(m.balanceAlert?.level) ? h('p', { class: 'say ' + m.balanceAlert.level }, judge(m.balanceAlert)) : null,
+        m.networkFine ? h('div', { class: 'nodecheck' }, h('p', {}, t('netFine', { n: num(S.network?.active1h) })),
+          h('ul', {}, ...['chk1', 'chk2', 'chk3', 'chk4', 'chk5'].map(k => h('li', {}, t(k))))) : null,
+        m.activeBlocks?.chanceEmptyBlock >= 0.01 ? h('p', { class: 'muted small' }, t('chanceNote', { n: pct(m.activeBlocks.chanceEmptyBlock) })) : null,
         h('div', { class: 'card-f' }, h('button', { type: 'button', class: 'ghost', onclick: () => openShare(m.address) }, t('shareBtn')))));
     }
   }
@@ -113,11 +173,11 @@ catch { document.documentElement.classList.add('embedded'); }
   function renderBadges() {
     const box = $('badges'); box.replaceChildren();
     const rows = S?.rows ?? [];
-    for (const b of ['top10w', 'clean7', 'climb20', 'newcomer']) {
-      const holders = rows.filter(r => r.badges?.includes(b));
+    for (const b of TAGS) {
+      const holders = rows.filter(r => (r.tags ?? r.badges)?.includes(b));
       const mine = holders.filter(r => r.mine).map(r => r.mine);
       box.append(h('div', { class: 'bd' + (mine.length ? ' has' : '') },
-        h('span', { class: 'badge' + (mine.length ? ' on' : '') }, t('b_' + b)),
+        h('span', { class: 'badge' + (mine.length ? ' on' : '') + (b === 'silent' ? ' warnb' : '') }, t('b_' + b)),
         h('p', { class: 'muted small' }, t('r_' + b)),
         h('p', { class: 'mono small' }, h('b', {}, num(holders.length)), ' ', t('validators').toLowerCase(), mine.length ? h('span', { class: 'acc' }, ' · ' + mine.join(', ')) : null)));
     }
@@ -127,7 +187,7 @@ catch { document.documentElement.classList.add('embedded'); }
     const n = S?.network, box = $('net'); box.replaceChildren();
     const stat = (label, v, sub) => h('div', { class: 'stat' }, h('div', { class: 'cap muted' }, label), h('div', { class: 'v' }, v, sub ? h('small', {}, sub) : null));
     if (!n) { box.append(h('p', { class: 'empty' }, t('waiting'))); return; }
-    box.append(stat(t('validators'), num(n.validators)), stat(t('active24'), num(n.active24h)), stat(t('active7'), num(n.active7d)),
+    box.append(stat(t('validators'), num(n.validators)), stat(t('active1h'), num(n.active1h)), stat(t('active24'), num(n.active24h)), stat(t('active7'), num(n.active7d)),
       stat(t('median24'), num(n.median24h)), stat(t('median7'), num(n.median7d)), stat(t('validations24'), num(n.validations24h)),
       stat(t('licenses'), num(n.licenses?.seen), n.licenses?.max ? t('maxLicense', { n: n.licenses.max }) : ''),
       stat(t('leader'), n.leader24h ? num(n.leader24h.d1) : '—', n.leader24h ? short(n.leader24h.address) : ''));
@@ -138,8 +198,10 @@ catch { document.documentElement.classList.add('embedded'); }
     const k = period === '7d' ? ['dN', 'd1', 'placeN'] : ['d1', 'dN', 'place1'];
     rows.sort((a, b) => b[k[0]] - a[k[0]] || b[k[1]] - a[k[1]] || (Number(a.license) || 1e9) - (Number(b.license) || 1e9));
     const q = query.trim().toLowerCase();
-    if (q) rows = rows.filter(r => r.address.includes(q) || (r.mine ?? '').toLowerCase().includes(q) || (r.license !== null && String(r.license) === q.replace(/^#/, '')));
+    if (q) rows = rows.filter(r => r.address.includes(q) || (r.mine ?? '').toLowerCase().includes(q) || (r.name ?? '').toLowerCase().includes(q)
+      || (r.nick ?? '').toLowerCase().includes(q) || (r.license !== null && String(r.license) === q.replace(/^#/, '')));
     if (onlyMine) rows = rows.filter(r => r.mine);
+    if (groupFilter) rows = rows.filter(r => r.group === groupFilter);
     return rows;
   }
 
@@ -147,7 +209,10 @@ catch { document.documentElement.classList.add('embedded'); }
     const tbl = $('table'); tbl.replaceChildren();
     for (const b of document.querySelectorAll('#period button')) b.setAttribute('aria-pressed', String(b.dataset.p === period));
     const rows = rowsNow();
-    const filtered = !!query.trim() || onlyMine;
+    const filtered = !!query.trim() || onlyMine || !!groupFilter;
+    const gf = $('group-filter'); gf.replaceChildren();
+    if (groupFilter && groupOf(groupFilter)) gf.append(h('span', {}, t('groupFilter', { name: groupOf(groupFilter).name })), ' ',
+      h('button', { type: 'button', class: 'ghost', onclick: () => { groupFilter = null; renderTable(); } }, t('clearFilter')));
     const pinned = filtered ? [] : rows.filter(r => r.mine);
     const rest = filtered ? rows : rows.filter(r => !r.mine);
     const limit = showAll || filtered ? rest.length : 50;
@@ -157,27 +222,30 @@ catch { document.documentElement.classList.add('embedded'); }
       h('th', {}, t('cPlace')), h('th', {}, t('cTrend')), h('th', { class: 'l' }, t('cValidator')), h('th', {}, t('cLicense')),
       h('th', {}, t('cV24')), h('th', { class: 'opt' }, t('cShare')), h('th', {}, t('cV7')), h('th', { class: 'opt' }, t('cShare')),
       h('th', { class: 'opt' }, period === '7d' ? `${t('cPlace')} ${t('p24')}` : `${t('cPlace')} ${t('p7')}`),
+      h('th', { class: 'opt', title: t('activeBlocksHint') }, t('cBlocks')), h('th', { class: 'opt', title: t('earnNote') }, t('cEarn')),
       h('th', {}, t('cLast')), h('th', { class: 'opt' }, t('cBalance')))));
     const line = r => {
       const share = P ? r.shareN : r.share1;
       const bar = h('i', { class: 'bar' }); bar.style.width = Math.max(1, Math.round((share / max) * 46)) + 'px';
       const ch = P ? (r.prevPlaceN ? r.prevPlaceN - r.placeN : null) : (r.prevPlace1 ? r.prevPlace1 - r.place1 : null);
       const jm = r.mine && S.mineJudged?.[r.address];
-      return h('tr', { class: `r${r.mine ? ' mine' : ''}${selected === r.address ? ' sel' : ''}`, onclick: () => select(r.address) },
+      return h('tr', { class: `r${r.mine ? ' mine' : ''}${selected === r.address ? ' sel' : ''}`, tabindex: '0', 'aria-expanded': String(selected === r.address),
+        onclick: () => select(r.address), onkeydown: e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); select(r.address); } } },
         h('td', { class: 'pl' }, P ? r.placeN : r.place1),
         h('td', { class: 'tr' }, ch ? arrow(ch) : h('span', { class: 'dim' }, '·')),
-        h('td', { class: 'l' }, r.mine ? h('span', { class: 'nm' }, r.mine) : null, h('span', { class: 'addr' }, short(r.address)),
-          ...badgeTags(r.badges, 'sm'),
-          r.dN === 0 ? h('span', { class: 'tag' }, t('silentTag')) : null,
+        h('td', { class: 'l' }, ...nameEl(r), h('span', { class: 'addr' }, short(r.address)),
+          groupChip(r), ...badgeTags(r.tags ?? r.badges, 'sm'),
           jm && ['warn', 'bad'].includes(jm.level) ? h('span', { class: 'tag bad' }, t('level_' + jm.level)) : null),
         h('td', { class: r.license ? '' : 'dim' }, r.license ? '#' + r.license : '—'),
         h('td', {}, num(r.d1)), h('td', { class: 'opt' }, P ? pct(r.share1) : h('span', {}, bar, pct(r.share1))),
         h('td', {}, num(r.dN)), h('td', { class: 'opt' }, P ? h('span', {}, bar, pct(r.shareN)) : pct(r.shareN)),
         h('td', { class: 'opt dim' }, P ? r.place1 : r.placeN),
+        h('td', { class: 'opt' }, r.activeBlocks === null || r.activeBlocks === undefined ? '—' : pct(r.activeBlocks)),
+        h('td', { class: 'opt' }, r.earnN === null || r.earnN === undefined ? '—' : '≈ ' + num(r.earnN, 2)),
         h('td', { class: r.last ? '' : 'dim' }, r.last ? ago(new Date(r.last).toISOString()) : '—'),
         h('td', { class: 'opt' }, r.balance === null || r.balance === undefined ? '—' : num(r.balance, 2)));
     };
-    const det = r => (selected === r.address ? h('tr', {}, h('td', { class: 'det', colspan: 11 }, detail(r))) : null);
+    const det = r => (selected === r.address ? h('tr', {}, h('td', { class: 'det', colspan: 13 }, detail(r))) : null);
     if (pinned.length) {
       const pb = h('tbody', { class: 'pinned' });
       for (const r of pinned) { pb.append(line(r)); const d = det(r); if (d) pb.append(d); }
@@ -185,7 +253,7 @@ catch { document.documentElement.classList.add('embedded'); }
     }
     const body = h('tbody');
     for (const r of rest.slice(0, limit)) { body.append(line(r)); const d = det(r); if (d) body.append(d); }
-    if (!rows.length) body.append(h('tr', {}, h('td', { class: 'det', colspan: 11 }, h('p', { class: 'empty' }, S?.rows?.length ? t('noMatch') : t('waiting')))));
+    if (!rows.length) body.append(h('tr', {}, h('td', { class: 'det', colspan: 13 }, h('p', { class: 'empty' }, S?.rows?.length ? t('noMatch') : t('waiting')))));
     tbl.append(body);
     $('shown').textContent = t('shown', { n: Math.min(limit, rest.length) + pinned.length, total: rows.length });
     const more = $('show-all');
@@ -204,7 +272,7 @@ catch { document.documentElement.classList.add('embedded'); }
       await api(isMine ? '/api/unwatch' : '/api/watch', isMine ? { address: r.address } : { address: r.address, label: '' });
       await load();
     } }, isMine ? t('removeMine') : t('addMine'));
-    box.append(h('div', { class: 'detail-h' }, r.mine ? h('b', {}, r.mine) : null, h('span', { class: 'mono' }, r.address), h('span', { class: 'sp' }),
+    box.append(h('div', { class: 'detail-h' }, ...nameEl(r), r.license ? h('span', { class: 'lic' }, '#' + r.license) : null, h('span', { class: 'mono' }, r.address), h('span', { class: 'sp' }),
       h('a', { class: 'btn', href: 'https://explorer.trac.network/address/' + r.address, target: '_blank', rel: 'noopener noreferrer', onclick: e => e.stopPropagation() }, t('openExplorer')),
       toggle));
     box.append(h('div', { class: 'sec-h' }, h('span', { class: 'cap muted' }, t('chartTitle')), seg));
@@ -215,11 +283,99 @@ catch { document.documentElement.classList.add('embedded'); }
       h('span', {}, t('streak'), h('b', {}, t('streakDays', { n: r.streak ?? 0 }))),
       h('span', {}, t('lastVal'), h('b', {}, r.last ? `${hhmm(new Date(r.last).toISOString())} · ${ago(new Date(r.last).toISOString())}` : '—')),
       h('span', {}, t('license'), h('b', {}, r.license ? '#' + r.license : '—')),
-      h('span', {}, t('balance'), h('b', {}, r.balance === null || r.balance === undefined ? '—' : num(r.balance, 4) + ' TRAC'))));
-    if (r.badges?.length) box.append(h('div', { class: 'badges' }, ...badgeTags(r.badges, 'on')));
+      h('span', {}, t('balance'), h('b', {}, tnk(r.balance, 4))),
+      h('span', { title: t('activeBlocksHint') }, t('activeBlocks7'), h('b', {}, blocksText({ d7: r.activeBlocks, blocks7d: r.blocksTotal ? `${r.blocksActive}/${r.blocksTotal}` : null, networkPercentile: r.activeBlocksPct }))),
+      r.activeBlocks30 !== null && r.activeBlocks30 !== undefined ? h('span', {}, t('activeBlocks30'), h('b', {}, pct(r.activeBlocks30))) : null,
+      h('span', { title: t('earnNote') }, t('earn24'), h('b', {}, earnText(r.earn1))),
+      h('span', { title: t('earnNote') }, t('earn7'), h('b', {}, earnText(r.earnN))),
+      h('span', { title: t('earnNote') }, t('earn30'), h('b', {}, r.earn30 === null || r.earn30 === undefined ? t('earnLater') : earnText(r.earn30)))));
+    box.append(h('p', { class: 'muted small' }, t('earnNote')));
+    if (r.firstOnNetwork) box.lastChild.append(h('span', {}, t('firstOnNet'), h('b', {}, new Date(r.firstOnNetwork).toISOString().slice(0, 10))));
+    if ((r.tags ?? r.badges)?.length) box.append(h('div', { class: 'badges' }, ...badgeTags(r.tags ?? r.badges, 'on')));
+    box.append(groupBox(r), claimBox(r));
     box.append(h('div', { class: 'row' }, h('button', { type: 'button', class: 'ghost', onclick: e => { e.stopPropagation(); openShare(r.address); } }, t('shareBtn'))));
     if (j?.limits) box.append(h('p', { class: 'muted small' }, judge(live(j, r.last ? new Date(r.last).toISOString() : null)), ' ', t(j.limits.basis === 'own' ? 'limitsOwn' : 'limitsNet', { warn: dur(j.limits.warnMin), usual: dur(j.limits.usualGapMin) })));
     return box;
+  }
+
+  function groupBox(r) {
+    const g = r.group && groupOf(r.group);
+    const box = h('div', { class: 'idbox' });
+    if (!g) {
+      const scanned = S?.groups?.scanned ?? 0, of = S?.groups?.of ?? 0;
+      box.append(h('div', { class: 'cap muted' }, t('ownerTitle')), h('p', { class: 'muted small' }, scanned < of ? t('groupPending', { n: scanned, total: of }) : t('groupNone')));
+      return box;
+    }
+    box.append(h('div', { class: 'cap muted' }, t('ownerTitle')),
+      h('p', {}, h('b', {}, t('operator', { name: g.name })), ' · ', t('groupSize', { n: g.members.length }), ' · ', h('span', { class: 'acc' }, t('likelyOwner'))));
+    for (const v of g.via) box.append(h('p', { class: 'muted small' }, t('groupWhy', { n: v.members.length, wallet: short(v.source), name: v.name })));
+    box.append(h('div', { class: 'sib' }, ...g.members.map(a => h('button', { type: 'button', class: 'ghost' + (a === r.address ? ' on' : ''),
+      onclick: e => { e.stopPropagation(); select(a, true); } }, (rowOf(a)?.mine ?? rowOf(a)?.name ?? nickOf(a)) + (rowOf(a)?.license ? ' #' + rowOf(a).license : '')))));
+    box.append(h('p', { class: 'muted small' }, t('groupCaveat')));
+    return box;
+  }
+
+  function claimBox(r) {
+    const box = h('div', { class: 'idbox', onclick: e => e.stopPropagation() });
+    const st = claimFor[r.address] ?? {};
+    box.append(h('div', { class: 'cap muted' }, t('claimTitle')));
+    if (r.name) {
+      box.append(h('p', {}, t('claimHas', { name: r.name }), ' ', h('i', { class: 'tick' }, '✓')),
+        h('button', { type: 'button', class: 'ghost', onclick: async () => { await api('/api/claim', { action: 'remove', address: r.address }); await load(); } }, t('claimRemove')));
+      return box;
+    }
+    box.append(h('p', { class: 'muted small' }, t('claimHint')));
+    const nameIn = h('input', { maxlength: '32', placeholder: t('claimName'), value: st.name ?? '', oninput: e => { claimFor[r.address] = { ...(claimFor[r.address] ?? {}), name: e.target.value }; } });
+    const make = h('button', { type: 'button', class: 'ghost', onclick: async () => {
+      const out = await api('/api/claim', { action: 'challenge', address: r.address, name: nameIn.value });
+      claimFor[r.address] = out.ok ? { name: out.name, message: out.message } : { name: nameIn.value, error: errText(out) };
+      renderTable();
+    } }, t('claimMake'));
+    box.append(h('div', { class: 'row' }, nameIn, make));
+    if (st.message) {
+      const sig = h('input', { class: 'mono', placeholder: t('claimSig'), spellcheck: 'false', value: st.sig ?? '', oninput: e => { claimFor[r.address].sig = e.target.value; } });
+      box.append(h('p', { class: 'muted small' }, t('claimSignHint')), h('pre', { class: 'msg' }, st.message),
+        h('div', { class: 'row' }, sig, h('button', { type: 'button', class: 'primary', onclick: async () => {
+          const out = await api('/api/claim', { action: 'verify', address: r.address, signature: sig.value });
+          claimFor[r.address] = out.ok ? {} : { ...st, error: errText(out) };
+          await load();
+        } }, t('claimCheck'))));
+    }
+    if (st.error) box.append(h('p', { class: 'err' }, st.error));
+    // A claim signed in another TracRank: the full text and the signature.
+    const pf = pasteFor[r.address] ?? {};
+    const msgIn = h('textarea', { class: 'mono', rows: '4', spellcheck: 'false', placeholder: t('claimMsg'), 'aria-label': t('claimMsg'), oninput: e => { pasteFor[r.address] = { ...(pasteFor[r.address] ?? {}), message: e.target.value }; } });
+    msgIn.value = pf.message ?? '';
+    const sigIn = h('input', { class: 'mono', placeholder: t('claimSig'), 'aria-label': t('claimSig'), spellcheck: 'false', value: pf.sig ?? '', oninput: e => { pasteFor[r.address] = { ...(pasteFor[r.address] ?? {}), sig: e.target.value }; } });
+    box.append(h('details', { class: 'paste', open: pf.open ? true : undefined, ontoggle: e => { pasteFor[r.address] = { ...(pasteFor[r.address] ?? {}), open: e.target.open }; } },
+      h('summary', { class: 'muted small' }, t('claimPaste')), msgIn,
+      h('div', { class: 'row' }, sigIn, h('button', { type: 'button', class: 'ghost', onclick: async () => {
+        const out = await api('/api/claim', { action: 'verify', address: r.address, signature: sigIn.value, message: msgIn.value });
+        pasteFor[r.address] = out.ok ? {} : { ...(pasteFor[r.address] ?? {}), open: true, error: errText(out) };
+        await load();
+      } }, t('claimPasteBtn'))),
+      pf.error ? h('p', { class: 'err' }, pf.error) : null));
+    return box;
+  }
+
+  function renderGroups() {
+    const box = $('groups'); box.replaceChildren();
+    const G = S?.groups, on = !!S?.settings?.groups;
+    $('groups-off').textContent = on ? '' : t('groupsOff');
+    $('groups-btn').textContent = on ? t('groupsDisable') : t('groupsOn');
+    $('groups-sum').textContent = on && G ? t('groupsScanned', { n: num(G.scanned), total: num(G.of) }) : '';
+    if (!on) return;
+    if (!G?.list?.length) { box.append(h('p', { class: 'empty' }, G && G.scanned < G.of ? t('groupPending', { n: G.scanned, total: G.of }) : t('groupsNone'))); return; }
+    for (const g of G.list) {
+      box.append(h('div', { class: 'gcard' },
+        h('div', { class: 'gh' }, h('b', {}, t('operator', { name: g.name })), h('span', { class: 'muted small' }, t('groupSize', { n: g.members.length })),
+          h('button', { type: 'button', class: 'ghost', onclick: () => { groupFilter = g.id; renderTable(); $('table').scrollIntoView({ block: 'start' }); } }, t('groupShow'))),
+        h('p', { class: 'muted small', title: g.via.map(v => t('groupWhy', { n: v.members.length, wallet: short(v.source), name: v.name })).join('\n') },
+          t('groupVia', { list: g.via.slice(0, 3).map(v => `${v.name} ${short(v.source)} → ${v.members.length}`).join('; ') + (g.via.length > 3 ? '; ' + t('andMore', { n: g.via.length - 3 }) : '') })),
+        h('div', { class: 'sib' }, ...g.members.map(a => h('button', { type: 'button', class: 'ghost', onclick: () => select(a, true) },
+          (rowOf(a)?.mine ?? rowOf(a)?.name ?? nickOf(a)) + (rowOf(a)?.license ? ' #' + rowOf(a).license : '') + (rowOf(a) ? ' · ' + t('placeShort', { n: rowOf(a).place1 }) : ''))))));
+    }
+    if (G.shared?.length) box.append(h('p', { class: 'muted small' }, t('sharedWallets', { list: G.shared.map(x => `${x.name} (${x.validators})`).join(', ') })));
   }
 
   function chart(hd) {
@@ -255,7 +411,7 @@ catch { document.documentElement.classList.add('embedded'); }
       renderTable();
       try { hours[selected] = await api('/api/hours?address=' + encodeURIComponent(selected)); } catch { hours[selected] = null; }
     }
-    if (selected && scroll && !rowsNow().some(r => r.address === selected)) { query = ''; onlyMine = false; $('search').value = ''; $('only-mine').checked = false; }
+    if (selected && scroll && !rowsNow().some(r => r.address === selected)) { query = ''; onlyMine = false; groupFilter = null; $('search').value = ''; $('only-mine').checked = false; }
     if (selected && scroll && rowsNow().filter(r => !r.mine).findIndex(r => r.address === selected) >= 50) showAll = true;
     renderMine(); renderTable();
     if (scroll && selected) document.querySelector('tr.sel')?.scrollIntoView({ block: 'center' });
@@ -270,7 +426,7 @@ catch { document.documentElement.classList.add('embedded'); }
   function cardData(address) {
     const r = (S?.rows ?? []).find(x => x.address === address);
     if (!r) return null;
-    return { r, label: r.mine ?? null, of: S.network?.validators, at: S.dataAt };
+    return { r, label: r.mine ?? (r.name ? r.name + ' ✓' : r.nick ?? null), of: S.network?.validators, at: S.dataAt };
   }
   function drawCard(cv, d) {
     const W = 1200, H = 630, x = cv.getContext('2d');
@@ -348,25 +504,6 @@ catch { document.documentElement.classList.add('embedded'); }
   function openShare(address) { shareFor = address; $('share').hidden = false; drawShare(); }
   function closeShare() { shareFor = null; $('share').hidden = true; if (location.hash.startsWith('#share=')) history.replaceState(null, '', location.pathname); }
 
-  function renderHolders() {
-    const H0 = S?.holders ?? { status: 'idle' };
-    const total = 6500;
-    $('holders-text').textContent = t('holdersText', { req: num(H0.holders ?? total), min: num(Math.round(((H0.holders ?? total) * 1.05) * 1.0 / 60)) });
-    const st = $('holders-state'); st.replaceChildren();
-    const btn = $('holders-btn');
-    const running = H0.status === 'running' || H0.status === 'requested';
-    if (running) {
-      st.append(H0.phase === 'list' ? t('holdersList', { n: num(H0.listed), total: num(H0.holders) }) : t('holdersRun', { done: num(H0.done), total: num(H0.total), found: num(H0.found) }));
-      const p = h('div', { class: 'prog' }), i = h('i'); p.append(i);
-      const frac = H0.phase === 'list' ? (H0.holders ? 0.05 * H0.listed / H0.holders : 0) : 0.05 + 0.95 * (H0.total ? H0.done / H0.total : 0);
-      i.style.width = Math.round(frac * 100) + '%'; st.append(p);
-    } else if (H0.status === 'failed') st.append(t('holdersFailed', { error: H0.error ?? '—' }));
-    else if (H0.status === 'cancelled') st.append(t('holdersCancelled', { done: num(H0.done), total: num(H0.total) }));
-    if (!running && H0.last) st.append(h('div', {}, t('holdersDone', { time: H0.finishedAt ? new Date(H0.finishedAt).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : '—', found: num(H0.last.found), silent: num(H0.last.silent) })));
-    btn.textContent = running ? (holdersArm ? t('sure') : t('holdersCancel')) : t('holdersStart');
-    btn.className = running ? 'ghost' : 'primary';
-  }
-
   function renderEvents() {
     const ol = $('events'); ol.replaceChildren();
     const ev = S?.events ?? [];
@@ -396,7 +533,9 @@ catch { document.documentElement.classList.add('embedded'); }
   }
 
   function render() {
-    applyLang(); renderTop(); renderMine(); renderNet(); renderBadges(); renderTable(); renderHolders(); renderEvents(); renderWatch();
+    // While a name or signature is being typed into a card, the table is not redrawn under the cursor.
+    const typing = !!document.activeElement?.closest?.('.idbox');
+    applyLang(); renderTop(); renderMine(); renderNet(); renderBadges(); if (!typing) renderTable(); renderGroups(); renderEvents(); renderWatch();
     if (shareFor) drawShare();
   }
 
@@ -417,16 +556,21 @@ catch { document.documentElement.classList.add('embedded'); }
     $('search').addEventListener('input', e => { query = e.target.value; renderTable(); });
     $('only-mine').addEventListener('change', e => { onlyMine = e.target.checked; renderTable(); });
     $('show-all').addEventListener('click', () => { showAll = true; renderTable(); });
-    $('holders-btn').addEventListener('click', async () => {
-      const running = ['running', 'requested'].includes(S?.holders?.status);
-      if (running && !holdersArm) { holdersArm = true; renderHolders(); setTimeout(() => { holdersArm = false; renderHolders(); }, 4000); return; }
-      holdersArm = false;
-      await api('/api/holders', { action: running ? 'cancel' : 'start' }); await load();
+    $('groups-btn').addEventListener('click', async () => {
+      const r = await api('/api/settings', { groups: !S?.settings?.groups });
+      $('groups-msg').textContent = r.ok ? t('saved') : errText(r);
+      await load();
+    });
+    $('addtop').addEventListener('submit', async e => {
+      e.preventDefault();
+      const r = await api('/api/watch', { address: $('top-address').value, label: $('top-label').value });
+      $('toperr').textContent = r.ok ? '' : errText(r);
+      if (r.ok) { $('top-address').value = ''; $('top-label').value = ''; await load(); }
     });
     $('addform').addEventListener('submit', async e => {
       e.preventDefault();
       const r = await api('/api/watch', { address: $('add-address').value, label: $('add-label').value });
-      $('adderr').textContent = r.ok ? '' : r.error ?? 'error';
+      $('adderr').textContent = r.ok ? '' : errText(r);
       if (r.ok) { $('add-address').value = ''; $('add-label').value = ''; await load(); }
     });
     $('share-close').addEventListener('click', closeShare);
@@ -434,20 +578,22 @@ catch { document.documentElement.classList.add('embedded'); }
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && shareFor) closeShare(); });
     $('hub-alerts').addEventListener('change', async e => {
       const r = await api('/api/settings', { hubAlerts: e.target.checked });
-      $('interval-msg').textContent = r.ok ? t('saved') : r.error ?? '';
+      $('interval-msg').textContent = r.ok ? t('saved') : errText(r);
     });
     $('keys-btn').addEventListener('click', async () => {
       const r = await api('/api/keys', {});
-      $('adderr').textContent = r.ok ? '' : r.error ?? 'error';
+      $('adderr').textContent = r.ok ? '' : errText(r);
       $('keys-msg').textContent = r.ok ? t('keysSent') : '';
     });
     $('interval-min').addEventListener('change', async e => {
       const r = await api('/api/settings', { intervalMinutes: Number(e.target.value) });
-      $('interval-msg').textContent = r.ok ? t('saved') : r.error ?? '';
+      $('interval-msg').textContent = r.ok ? t('saved') : errText(r);
     });
     await load();
     const m = /^#share=(trac1[0-9a-z]{6,})$/.exec(location.hash);
     if (m) openShare(m[1]);
+    const v = /^#v=(trac1[0-9a-z]{6,})$/.exec(location.hash);
+    if (v) select(v[1], true);
     setInterval(load, 30_000);
   });
 })();

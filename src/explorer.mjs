@@ -4,8 +4,9 @@
 // On 429: pause 60 s and slow down ×1.25 (to one every 3 s at most). Network errors and 5xx: a few retries with back-off.
 export const MAINNET_API = 'https://explorer.trac.network/api';
 export const PAGE = 20;            // the explorer gives at most 20 items per request
-export const VERSION = '0.2.1';
-export const USER_AGENT = `validator-rank/${VERSION} (+AgentHub app, read-only)`;
+export const VERSION = '0.4.0';
+export const REPO = 'https://github.com/btcthc/validator-rank';
+export const USER_AGENT = `validator-rank/${VERSION} (+${REPO}; AgentHub app, read-only)`;
 const MAX_BYTES = 2 * 1024 * 1024;
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -66,6 +67,13 @@ export function createExplorer({ api = MAINNET_API, spacingMs = 1000, maxSpacing
       const b = await get(`/transactions?offset=${offset}&max=${PAGE}` + (address ? '&address=' + encodeURIComponent(address) : ''));
       return { count: Number(b?.count) || null, list: parseList(b, 'transactions').map(t => ({
         id: Number(t.id), at: Date.parse(t.createdAt), va: typeof t.va === 'string' ? t.va : '', type: Number(t.type) || 0 })) };
+    },
+    /** A page of one address's records with the transfer fields, newest first: from (who sent the record), to, am (TNK). */
+    async addressPage(address, offset = 0) {
+      const b = await get(`/transactions?offset=${offset}&max=${PAGE}&address=` + encodeURIComponent(address));
+      return { count: Number(b?.count) || 0, list: parseList(b, 'transactions').map(t => ({
+        id: Number(t.id), at: Date.parse(t.createdAt), type: Number(t.type) || 0, from: String(t.address ?? ''),
+        to: typeof t.to === 'string' ? t.to : '', am: typeof t.am === 'string' ? t.am : '', va: typeof t.va === 'string' ? t.va : '' })) };
     },
     /** A page of holders: { list: [address], next, count }. */
     async holders(offset = 0) {

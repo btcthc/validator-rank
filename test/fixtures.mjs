@@ -1,8 +1,18 @@
-// Public mainnet addresses from the explorer, used as test data, and a fake explorer that serves a made-up network.
-export const A1 = 'trac1vnrkf3hj3jlr9ysw7qkgejpz5mmpuqv6ypnzmlzcj26n64yl8lksuj63u2';
-export const A2 = 'trac1kn5wna6r4avra6akfkqrfsf0kwdqvcr9m2a9q33j70annh4mwtcqr6e352';
-export const A3 = 'trac1c7y6x8ye3z7j83hsf9gd7xehwrzywaspguxgc83hepkd5269j5rs0azxpv';
-export const A4 = 'trac1gmqxcjhttm0d8dwnazk68ezd7cd2q3k0j7zgw8gqjww5zjqkzsgsvdcsju';
+// Synthetic addresses (bech32m of made-up public keys, nobody's wallet) and a fake explorer that serves a made-up network.
+import { createHash } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after } from 'node:test';
+import { encodeAddress } from '../src/address.mjs';
+
+/** A temporary data folder, removed when the test file ends. */
+const made = [];
+after(() => { for (const d of made) rmSync(d, { recursive: true, force: true }); });
+export function tmpData(prefix = 'vr-') { const d = mkdtempSync(join(tmpdir(), prefix)); made.push(d); return d; }
+
+export const fakeAddress = seed => encodeAddress(createHash('sha256').update('tracrank-synthetic:' + seed).digest());
+export const [A1, A2, A3, A4] = [1, 2, 3, 4].map(fakeAddress);
 export const MIN = 60_000, HOUR = 3600_000, DAY = 24 * HOUR;
 
 /** Records newest first, ids dense: one record every `every` ms back from `now`, validators taking turns. */
@@ -19,6 +29,7 @@ export function fakeExplorer(net, { info = {}, holders = [], failAt = null } = {
     async records({ offset = 0, address = null } = {}) {
       calls.push(['records', offset, address]);
       if (failAt !== null && calls.length >= failAt) throw new Error('HTTP 503');
+      if (net.glitch) { const g = net.glitch(offset, calls.length); if (g) return g; } // a test may inject an empty or short page
       const src = address ? net.list.filter(r => r.va === address) : net.list;
       return { count: src.length, list: src.slice(offset, offset + 20) };
     },

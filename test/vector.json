@@ -1,0 +1,6 @@
+{
+ "note": "A throwaway key made for this test with trac-crypto-api 2.x: address.encode(\"trac\", pk), sign(text, sk). Nobody's wallet.",
+ "address": "trac1hgm9kyatk689xx55ywj87y236tjml5uyygalwp7vm7cr5e8r6kusz7scq5",
+ "msg": "TracRank name claim\nAddress: trac1hgm9kyatk689xx55ywj87y236tjml5uyygalwp7vm7cr5e8r6kusz7scq5\nName: Test\nCode: 0123456789abcdef\nDate: 2026-12-11\nI run this Trac validator and want it shown under this name.",
+ "sig": "43e8990a1da348aa55460abd1669b194522b0b36e9946fcb5fc4c4ded04ac58741ad15329c181c7f033c527441f4e07c5edb81bdbb72e9bcccb06d7e98bdea05"
+}

@@ -4,7 +4,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkAddress } from '../src/address.mjs';
-import { computeRanking, trac } from '../src/rank.mjs';
+import { computeRanking, tnk } from '../src/rank.mjs';
 import { decode, encode, syncRecords } from '../src/records.mjs';
 import { judge, diffAlerts, limitsOf } from '../src/alerts.mjs';
 import { dur, judgeText, TEXT } from '../src/i18n.mjs';
@@ -18,10 +18,10 @@ test('addresses: mainnet bech32m with checksum; testnet and typos refused', () =
   assert.match(checkAddress('').error, /trac1/);
 });
 
-test('TRAC amounts from 18-decimal strings and floats', () => {
-  assert.equal(trac('36552500000000000000'), 36.5525);
-  assert.equal(trac('2.06e+24'), 2060000);
-  assert.equal(trac(null), null);
+test('TNK amounts from 18-decimal strings and floats', () => {
+  assert.equal(tnk('36552500000000000000'), 36.5525);
+  assert.equal(tnk('2.06e+24'), 2060000);
+  assert.equal(tnk(null), null);
 });
 
 test('records: first fill spread over passes, then only new pages; no gaps, no doubles', async () => {

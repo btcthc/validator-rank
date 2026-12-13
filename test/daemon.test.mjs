@@ -9,24 +9,20 @@ import { handler } from '../src/server.mjs';
 import { statusOf } from '../src/status.mjs';
 import { files, readJson } from '../src/store.mjs';
 import { addWatch } from '../src/watchlist.mjs';
-import { A1, A2, A3, A4, DAY, MIN, makeNetwork, fakeExplorer } from './fixtures.mjs';
+import { A1, A2, A3, A4, DAY, MIN, makeNetwork, fakeExplorer, tmpData } from './fixtures.mjs';
 
 const quiet = () => {};
 const yes = { validator: true, whitelisted: true, indexer: false, license: '1', balance: '1000000000000000000', staked: '0' };
 
-test('pass: table, my validators judged, status, panels; a seed is merged once', async () => {
-  const data = mkdtempSync(join(tmpdir(), 'vr-pass-'));
+test('pass: table, my validators judged, status, panels', async () => {
+  const data = tmpData('vr-pass-');
   const now = Date.now();
   const net = { list: makeNetwork({ now, count: 7 * 24 * 20 + 40, every: 3 * MIN }) };
   addWatch(data, A1, 'node-a'); addWatch(data, A4, 'node-d');
-  // seed in the prototype's form: the older half of the records
-  const seed = { records: Object.fromEntries(net.list.slice(1000).map(r => [r.id, [r.at, r.va, r.type]])) };
-  writeFileSync(files(data).import, JSON.stringify(seed));
   const ex = fakeExplorer(net, { info: { [A1]: { ...yes, license: '129' }, [A4]: { ...yes, license: '246' } } });
   const s = await runPass(data, createContext(data, { explorer: ex, log: quiet }), now);
-  assert.equal(existsSync(files(data).import), false);
   assert.equal(s.covered, true);
-  assert.ok(ex.calls.filter(c => c[0] === 'records' && c[2] === null).length <= 51, 'the seed spared the old pages');
+  assert.equal(s.sync.holes, 0);
   assert.equal(s.network.validators, 4);
   const st = statusOf(data, { now, lang: 'ru' });
   assert.equal(st.mine.length, 2);
@@ -48,7 +44,7 @@ test('pass: table, my validators judged, status, panels; a seed is merged once',
 });
 
 test('holders scan: on request only, finds silent license holders, resumes after an error, can be stopped', async () => {
-  const data = mkdtempSync(join(tmpdir(), 'vr-hold-'));
+  const data = tmpData('vr-hold-');
   const holders = [A1, A2, A3, A4, ...Array.from({ length: 50 }, (_, i) => 'trac1fake' + i)];
   const info = { [A3]: yes, [A4]: { ...yes, license: '246' } };
   const ctxInfo = {};
@@ -72,7 +68,7 @@ test('holders scan: on request only, finds silent license holders, resumes after
 });
 
 test('page server: loopback host only, writes need the header and JSON', async () => {
-  const data = mkdtempSync(join(tmpdir(), 'vr-srv-'));
+  const data = tmpData('vr-srv-');
   const h = handler(data, { port: 7490 });
   const call = (method, url, headers = {}, body = '') => new Promise(resolve => {
     const req = { method, url, headers: { host: '127.0.0.1:7490', ...headers }, async *[Symbol.asyncIterator]() { if (body) yield Buffer.from(body); } };
@@ -89,8 +85,15 @@ test('page server: loopback host only, writes need the header and JSON', async (
   assert.equal((await call('POST', '/api/watch', { 'content-type': 'text/plain', 'x-validator-rank': '1' }, w)).status, 403);
   assert.equal((await call('POST', '/api/watch', { 'content-type': 'application/json', 'x-validator-rank': '1' }, w)).status, 200);
   assert.equal((await call('POST', '/api/settings', { 'content-type': 'application/json', 'x-validator-rank': '1' }, '{"intervalMinutes":2}')).status, 400);
-  assert.equal((await call('POST', '/api/holders', { 'content-type': 'application/json', 'x-validator-rank': '1' }, '{"action":"start"}')).status, 200);
-  assert.equal(loadJob(data).status, 'requested');
+  // the holders scan is CLI only: no page endpoint
+  assert.equal((await call('POST', '/api/holders', { 'content-type': 'application/json', 'x-validator-rank': '1' }, '{"action":"start"}')).status, 404);
+  assert.equal(loadJob(data).status, 'idle');
+  // errors carry a code the page translates
+  const bad = JSON.parse((await call('POST', '/api/watch', { 'content-type': 'application/json', 'x-validator-rank': '1' }, JSON.stringify({ address: 'testtrac1abcdefgh' }))).body);
+  assert.equal(bad.code, 'some'); assert.equal(bad.failed[0].code, 'testnet');
+  // standalone: no page may frame it; no X-Frame-Options
+  assert.match(page.headers['content-security-policy'], /frame-ancestors 'none'/);
+  assert.equal(page.headers['x-frame-options'], undefined);
   const hours = await call('GET', '/api/hours?address=' + A1);
   assert.equal(JSON.parse(hours.body).counts, null);
 });

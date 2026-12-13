@@ -2,22 +2,22 @@
   "spec": 1,
   "id": "validator-rank",
   "name": "TracRank",
-  "version": "0.2.1",
-  "description": "Read-only ranking of Trac mainnet validators: places over 24 h and 7 days, trends, badges, share cards, alerts for my validators.",
+  "version": "0.4.0",
+  "description": "Read-only ranking of Trac mainnet validators: places, active blocks, estimated earnings, signed names and alerts for your own.",
   "toolPrefix": "vrank",
   "publisher": {
-    "name": "x88btc Alpha",
+    "name": "88",
     "key": "ed25519:k5LlVOyqWEpj4w44pa37Uch55hgc36jBprjRQIIANBE="
   },
   "homepage": "https://github.com/btcthc/validator-rank",
   "license": "MIT",
   "compatibility": {
-    "agentHub": ">=0.2.0"
+    "agentHub": ">=0.2.43"
   },
   "source": {
     "type": "github",
     "repo": "btcthc/validator-rank",
-    "tag": "v0.2.1"
+    "tag": "v0.4.0"
   },
   "runtime": {
     "node": ">=22.13",
@@ -85,7 +85,7 @@
     "startsApp": false
   },
   "dashboard": {
-    "url": "http://127.0.0.1:7490/"
+    "fromStatus": "url"
   },
   "secrets": [],
   "permissions": {

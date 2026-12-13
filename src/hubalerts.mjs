@@ -6,6 +6,20 @@
 // on the next pass. The hub allows 20 alerts an hour per app.
 import { files, readJson, writeJson } from './store.mjs';
 
+/**
+ * Origins of the AgentHub page (AGENT_HUB_ORIGIN, or the origin of AGENTHUB_APP_API), in both loopback spellings, for
+ * the page's frame-ancestors: the hub shows this page in a frame. Empty when started without AgentHub.
+ */
+export function hubOrigins(env = process.env) {
+  const out = new Set();
+  for (const raw of [env.AGENT_HUB_ORIGIN, env.AGENTHUB_APP_API]) {
+    const u = raw ? URL.parse(String(raw)) : null;
+    if (!u || u.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname) || !u.port) continue;
+    for (const host of ['127.0.0.1', 'localhost']) out.add(`http://${host}:${u.port}`);
+  }
+  return [...out];
+}
+
 export function hubApi(env = process.env) {
   const url = String(env.AGENTHUB_APP_API ?? '');
   const token = String(env.AGENTHUB_APP_TOKEN ?? '');
@@ -51,9 +65,10 @@ export async function syncHubAlerts(data, wanted, { api = hubApi(), log = () => 
 
 /** Ask the person's agent (AgentHub inbox) to add my validators from the wallets in AgentHub Keys. */
 export async function keysTask({ api = hubApi() } = {}) {
-  if (!api) return { ok: false, error: 'Open this page through AgentHub to use its Keys.' };
+  if (!api) return { ok: false, code: 'noHub', params: {}, error: 'Open this page through AgentHub to use its Keys.' };
   try {
     const r = await api.call('/tasks', { title: 'Add my Trac validators from AgentHub Keys', tool: 'watch_from_keys', args: {} });
     return { ok: true, id: r?.id ?? null };
-  } catch (e) { return { ok: false, error: e.status === 429 ? 'Too many requests; try again in an hour.' : `AgentHub did not take the task (${e.message}).` }; }
+  } catch (e) { return e.status === 429 ? { ok: false, code: 'tooMany', params: {}, error: 'Too many requests; try again in an hour.' }
+    : { ok: false, code: 'hubRefused', params: { msg: String(e.message).slice(0, 80) }, error: `AgentHub did not take the task (${e.message}).` }; }
 }

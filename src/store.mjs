@@ -14,8 +14,10 @@ export const files = data => ({
   alerts: join(data, 'alerts.json'),      // open conditions and the events log
   history: join(data, 'history.json'),    // per UTC day: place, validations, without downtime (35 days)
   hubAlerts: join(data, 'hub-alerts.json'), // alerts sent to AgentHub notifications and still open there
-  import: join(data, 'import-records.json'), // optional seed of records (prototype format), merged once
-  pid: join(data, 'daemon.pid'),
+  funding: join(data, 'funding.json'),    // incoming TNK transfers of every validator (for "probably one owner", off by default)
+  claims: join(data, 'claims.json'),      // names proven with a signature of the validator's key, and open challenges
+  roles: join(data, 'roles.json'),        // validator role of my validators over the last reads (for "role lost")
+  pid: join(data, 'daemon.pid'),          // the running daemon: pid, a random run token, the page port
 });
 
 export function readJson(path, fallback = null) {

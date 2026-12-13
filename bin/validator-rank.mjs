@@ -12,26 +12,31 @@ const data = resolve(opt('--data') ?? process.env.VRANK_DATA ?? join(homedir(), 
 const positional = args.slice(1).filter((a, i, all) => !a.startsWith('--') && !(all[i - 1] ?? '').startsWith('--'));
 const out = value => process.stdout.write(JSON.stringify(value, null, 1) + '\n');
 
-const { daemonPid, runDaemon, runPass } = await import('../src/daemon.mjs');
+const { daemonRunning } = await import('../src/proc.mjs');
+const { runDaemon, runPass } = await import('../src/daemon.mjs');
 switch (command) {
-  case 'start':
-    if (daemonPid(data)) { out({ running: true, already: true }); break; }
+  case 'start': {
+    const run = await daemonRunning(data);
+    if (run) { out({ running: true, already: true, url: run.url }); break; }
     await runDaemon(data, { port: opt('--port') ? Number(opt('--port')) : undefined });
     break;
+  }
   case 'stop': {
-    const pid = daemonPid(data);
-    if (pid) {
-      process.kill(pid, 'SIGTERM');
-      for (let n = 0; n < 50 && daemonPid(data); n++) await new Promise(r => setTimeout(r, 100));
+    const run = await daemonRunning(data);
+    if (run) {
+      try { process.kill(run.pid, 'SIGTERM'); } catch {}
+      for (let n = 0; n < 50 && await daemonRunning(data); n++) await new Promise(r => setTimeout(r, 100));
     }
-    out({ running: !!daemonPid(data) });
-    process.exitCode = daemonPid(data) ? 1 : 0;
+    const still = !!(await daemonRunning(data));
+    out({ running: still });
+    process.exitCode = still ? 1 : 0;
     break;
   }
   case 'status':
   case 'health': {
+    const run = await daemonRunning(data);
     const { statusOf } = await import('../src/status.mjs');
-    out(statusOf(data));
+    out(statusOf(data, { running: !!run, port: run?.port ?? null }));
     break;
   }
   case 'once': {

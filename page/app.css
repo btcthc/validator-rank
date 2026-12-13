@@ -210,3 +210,47 @@ button:disabled { opacity: .5; cursor: default; }
   .rank .opt { display: none; }
   .big { font-size: 34px; }
 }
+
+/* 0.3.0: identity — nickname, verified name, owner groups, unified tags */
+.nk { font-family: var(--sans); font-weight: 600; color: var(--ink); margin-right: 8px; }
+.nk.sub { font-weight: 400; color: var(--muted); font-size: 12px; }
+.vn { font-family: var(--sans); font-weight: 600; color: var(--ink); margin-right: 8px; }
+.tick { font-style: normal; color: var(--accent); margin-left: 4px; font-weight: 700; }
+.lic { font-family: var(--mono); color: var(--accent); }
+.badge.warnb { border-color: var(--bad); color: var(--bad); }
+.badge.sm.warnb { border-color: var(--bad); color: var(--bad); }
+.grp { font-family: var(--mono); font-size: 10px; letter-spacing: .04em; border: 1px dashed var(--accent); color: var(--accent); background: none; padding: 0 6px; margin-left: 8px; cursor: pointer; white-space: nowrap; }
+.grp:hover { background: rgba(247,147,26,.12); }
+.gfilter { margin: 0 0 8px; color: var(--accent); }
+.gfilter:empty { display: none; }
+.idbox { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 6px; }
+.idbox p { margin: 0; }
+.idbox .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.idbox input { min-width: 220px; flex: 1; max-width: 420px; }
+.idbox input.mono { max-width: 640px; }
+.idbox pre.msg { margin: 0; padding: 8px 10px; border: 1px solid var(--line-2); font-family: var(--mono); font-size: 11.5px; white-space: pre-wrap; word-break: break-all; color: var(--ink2); }
+.sib { display: flex; flex-wrap: wrap; gap: 6px; }
+.sib button { font-size: 12px; padding: 2px 8px; }
+.sib button.on { border-color: var(--accent); color: var(--accent); }
+.groups { align-items: start; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
+.gcard { border: 1px solid var(--line-2); padding: 10px 12px; display: grid; gap: 6px; }
+.gcard p { margin: 0; }
+.gh { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.gh button { margin-left: auto; font-size: 12px; padding: 2px 8px; }
+.groups > p { grid-column: 1 / -1; margin: 0; }
+/* 0.4.0: add box on top, role/balance lines, "check your node", pasted claims, keyboard rows */
+.addbox .add-top { margin-top: 6px; }
+.card .say.bad { color: var(--bad); border-top: 0; padding-top: 0; }
+.card .say.warn { color: var(--warn); border-top: 0; padding-top: 0; }
+.kv dd.neg { color: var(--bad); }
+.card .nodecheck { border: 1px solid var(--line-2); padding: 8px 12px; font-size: 12.5px; color: var(--ink2); }
+.card .nodecheck p { margin: 0 0 4px; color: var(--ink); }
+.card .nodecheck ul { margin: 0; padding-left: 18px; }
+.empty .primary { margin-top: 8px; }
+.idbox details.paste { display: grid; gap: 6px; }
+.idbox details.paste summary { cursor: pointer; }
+.idbox details.paste textarea { width: 100%; background: #000; border: 1px solid var(--line-2); padding: 7px 10px; font-family: var(--mono); font-size: 11.5px; color: var(--ink); margin: 6px 0; resize: vertical; }
+.rank tbody tr.r:focus-visible td { outline: 1px solid var(--accent); outline-offset: -1px; }
+.card { min-width: 0; }
+.kv { grid-template-columns: minmax(96px, max-content) minmax(0, 1fr); }
+.kv dd { white-space: normal; overflow-wrap: anywhere; }

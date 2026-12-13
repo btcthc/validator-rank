@@ -1,8 +1,8 @@
 {
   "name": "validator-rank",
-  "version": "0.2.1",
-  "description": "Read-only ranking of Trac mainnet validators: places over 24 h and 7 days, trends, badges, share cards, alerts for my validators.",
-  "author": "Bitcoiners",
+  "version": "0.4.0",
+  "description": "Read-only ranking of Trac mainnet validators: places, active blocks, estimated earnings, signed names and alerts for your own.",
+  "author": "88",
   "type": "module",
   "bin": {
     "validator-rank": "bin/validator-rank.mjs"

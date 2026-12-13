@@ -1,6 +1,6 @@
 // The on-demand scan of every holder: read the holder list, then validator-info of each holder, to find license
-// holders that stayed silent (they never show up in the records). Runs only when asked (page button, vrank_status
-// {scanHolders: true} or the "holders" command), shares the one request queue with the regular passes, saves its
+// holders that stayed silent (they never show up in the records). Runs only when the owner asks on the command line
+// ("validator-rank holders"; thousands of requests, so not on the page or for agents), shares the one request queue with the regular passes, saves its
 // progress as it goes and resumes after a restart or an error.
 import { files, readJson, writeJson } from './store.mjs';
 import { reason } from './explorer.mjs';

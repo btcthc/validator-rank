@@ -11,7 +11,7 @@ import { statusOf } from '../src/status.mjs';
 import { files, readJson } from '../src/store.mjs';
 import { addWatch, addWatchMany, loadWatch } from '../src/watchlist.mjs';
 import { APP_NAME } from '../src/brand.mjs';
-import { A1, A2, A3, A4, DAY, HOUR, MIN, fakeExplorer } from './fixtures.mjs';
+import { A1, A2, A3, A4, DAY, HOUR, MIN, fakeExplorer, tmpData } from './fixtures.mjs';
 
 const quiet = () => {};
 // A fixed "now": 10:30 UTC, so today has two finished 4-hour blocks.
@@ -48,7 +48,12 @@ test('days without downtime, places a day ago, badges', () => {
   const history = mergeHistory(null, today.days, NOW);
   assert.equal(streakOf(A1, history, { ...today, now: NOW }), 7);
   assert.equal(streakOf(A2, history, { ...today, now: NOW }), 2, 'the day with the gap breaks the streak');
-  assert.equal(history.days[dayKey(gapDay)][A2][2], 0);
+  assert.equal(history.days[dayKey(gapDay)][A2][2], 0b111101, 'the 04–08 block is empty');
+  assert.equal(history.days[dayKey(gapDay)][A1][2], 0b111111);
+  assert.equal(history.days[dayKey(gapDay)][A1][3], 48 * 150, 'estimate in 1/10 000 TNK: 48 subnet records × 0.015');
+  // an old v1 history (clean flag) still counts the streak
+  const v1 = { v: 1, days: Object.fromEntries(Object.entries(history.days).map(([k, d]) => [k, Object.fromEntries(Object.entries(d).map(([a, x]) => [a, [x[0], x[1], x[2] === 63 ? 1 : 0]]))])) };
+  assert.equal(streakOf(A1, mergeHistory(v1, {}, NOW), { ...today, now: NOW }), 7);
 
   // rows as computeRanking would give them (only the fields enrich reads)
   const count = (va, from) => list.filter(r => r.va === va && r.at >= from && r.at <= NOW).length;
@@ -86,7 +91,7 @@ test('AgentHub alerts: only with the hub env, sent once, cleared once, retried a
   assert.equal(hubApi({}), null);
   assert.equal(hubApi({ AGENTHUB_APP_API: 'https://evil.example/app-api/v1', AGENTHUB_APP_TOKEN: 'x' }), null, 'loopback only');
   assert.ok(hubApi({ AGENTHUB_APP_API: 'http://127.0.0.1:4318/app-api/v1', AGENTHUB_APP_TOKEN: 'x' }));
-  const data = mkdtempSync(join(tmpdir(), 'vr-hub-'));
+  const data = tmpData('vr-hub-');
   const calls = []; let down = false;
   const api = { async call(path, body) { if (down) throw Object.assign(new Error('x'), { status: 503 }); calls.push([path, body]); return { ok: true }; } };
   const w = [{ key: 'silent:' + A1, level: 'warn', title: 'n1: silent', text: 't' }];
@@ -106,7 +111,7 @@ test('AgentHub alerts: only with the hub env, sent once, cleared once, retried a
 });
 
 test('pass: my validators get badges, trend and drop alerts reach AgentHub', async () => {
-  const data = mkdtempSync(join(tmpdir(), 'vr-pass2-'));
+  const data = tmpData('vr-pass2-');
   const now = Date.now();
   // A1 strong all week, then silent the last day; A2, A3 and 30 others steady.
   const list = [];
@@ -134,7 +139,7 @@ test('pass: my validators get badges, trend and drop alerts reach AgentHub', asy
 });
 
 test('several addresses at once; the name constant matches the manifest; no addresses of ours in the code', () => {
-  const data = mkdtempSync(join(tmpdir(), 'vr-many-'));
+  const data = tmpData('vr-many-');
   const r = addWatchMany(data, `${A1}, ${A2}\n${A3}`);
   assert.equal(r.ok, true); assert.equal(loadWatch(data).length, 3);
   const bad = addWatchMany(data, `${A4} testtrac1xyz`);
